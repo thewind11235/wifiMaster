@@ -194,6 +194,46 @@ class _PasswordsPageState extends State<PasswordsPage> {
     await _load();
   }
 
+  // Gom mật khẩu của mọi mạng đã lưu vào sổ mẫu (bỏ tên mạng), để dùng khi quét
+  // và đồng bộ lên tài khoản. Bỏ qua mật khẩu đã có sẵn trong sổ.
+  Future<void> _copySavedToBook() async {
+    final list = _list ?? const <Wifi>[];
+    final have = _custom.toSet();
+    final toAdd = <String>[];
+    for (final w in list) {
+      try {
+        final p = await Api.password(w.ssid);
+        if (p != null && p.isNotEmpty && have.add(p)) toAdd.add(p);
+      } on PlatformException {
+        // Mạng này đọc không được: bỏ qua, chép các mạng còn lại.
+      }
+    }
+    if (!mounted) return;
+    if (toAdd.isEmpty) {
+      toast(context, tr('Mọi mật khẩu đã lưu đều có trong sổ rồi'));
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Thêm {0} mật khẩu vào sổ?', [toAdd.length])),
+        content: Text(tr('Chép mật khẩu của các mạng đã lưu vào sổ mẫu (không kèm tên mạng) để app thử khi quét. Sổ này đồng bộ lên tài khoản.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Huỷ'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Thêm'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    var next = _custom;
+    for (final p in toAdd) {
+      next = await addSamplePassword(p);
+    }
+    if (!mounted) return;
+    setState(() => _custom = next);
+    toast(context, tr('Đã thêm {0} mật khẩu vào sổ', [toAdd.length]));
+  }
+
   Widget _header(String text) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
     child: Text(text, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
@@ -203,7 +243,17 @@ class _PasswordsPageState extends State<PasswordsPage> {
   Widget build(BuildContext context) {
     final list = _list;
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Sổ mật khẩu'))),
+      appBar: AppBar(
+        title: Text(tr('Sổ mật khẩu')),
+        actions: [
+          if ((list ?? const []).isNotEmpty)
+            IconButton(
+              tooltip: tr('Thêm mật khẩu đã lưu vào sổ'),
+              icon: const Icon(Icons.playlist_add),
+              onPressed: _copySavedToBook,
+            ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,
         icon: const Icon(Icons.add),

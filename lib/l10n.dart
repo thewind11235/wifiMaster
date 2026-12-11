@@ -102,6 +102,18 @@ const translations = <String, (String, String)>{
     '중지되었습니다. 아래 찾은 비밀번호는 저장되어 바로 사용할 수 있습니다.',
   ),
   'Lưu': ('Save', '저장'),
+  'Thêm': ('Add', '추가'),
+  'Thêm mật khẩu đã lưu vào sổ': ('Add saved passwords to the book', '저장된 비밀번호를 모음에 추가'),
+  'Thêm {0} mật khẩu vào sổ?': ('Add {0} passwords to the book?', '비밀번호 {0}개를 모음에 추가할까요?'),
+  'Chép mật khẩu của các mạng đã lưu vào sổ mẫu (không kèm tên mạng) để app thử khi quét. Sổ này đồng bộ lên tài khoản.': (
+    'Copy the passwords of saved networks into the sample book (without network names) for the scanner to try. The book syncs to your account.',
+    '저장된 네트워크의 비밀번호를 (네트워크 이름 없이) 샘플 모음에 복사해 스캔할 때 사용합니다. 이 모음은 계정에 동기화됩니다.',
+  ),
+  'Đã thêm {0} mật khẩu vào sổ': ('Added {0} passwords to the book', '비밀번호 {0}개를 모음에 추가했습니다'),
+  'Mọi mật khẩu đã lưu đều có trong sổ rồi': (
+    'Every saved password is already in the book',
+    '저장된 비밀번호가 모두 이미 모음에 있습니다',
+  ),
   'Xoá': ('Delete', '삭제'),
   'Bật': ('Turn on', '켜기'),
   'Cấp quyền': ('Allow', '허용'),
