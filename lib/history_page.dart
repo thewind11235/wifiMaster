@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'account.dart';
 import 'auth.dart';
 import 'l10n.dart';
 import 'main.dart';
 import 'places.dart';
 import 'routes.dart';
+import 'share_page.dart';
 import 'sharing.dart';
 import 'wifi.dart';
 import 'wifi_qr.dart';
@@ -112,6 +114,12 @@ class _HistoryPageState extends State<HistoryPage> {
               ),
             ),
           ),
+          if (authConfigured)
+            IconButton(
+              tooltip: tr('Chọn mạng để chia sẻ'),
+              icon: const Icon(Icons.public),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SharePage())),
+            ),
           if (Theme.of(context).platform == TargetPlatform.android)
             IconButton(
               tooltip: tr('Đồng bộ Wi-Fi từ máy'),
@@ -280,7 +288,7 @@ class _WifiCardState extends State<WifiCard> {
   }
 
   Future<void> _share() async {
-    if (!authState.value.signedIn) return toast(context, tr('Hãy đăng nhập trong Cài đặt để chia sẻ'));
+    if (!authState.value.signedIn && (!await signInFrom(context) || !mounted)) return;
     if (!await _ask(
       tr('Chia sẻ "{0}"?', [w.ssid]),
       tr('Mọi người dùng wifiMaster sẽ thấy tên, mật khẩu và vị trí của mạng này trên bản đồ. Chỉ chia sẻ mạng công cộng hoặc mạng bạn được phép chia sẻ.'),
@@ -295,7 +303,7 @@ class _WifiCardState extends State<WifiCard> {
     if (!mounted) return;
     toast(context, switch (r) {
       ShareResult.ok => tr('Đã chia sẻ lên bản đồ'),
-      ShareResult.signedOut => tr('Hãy đăng nhập trong Cài đặt để chia sẻ'),
+      ShareResult.signedOut => tr('Phiên đăng nhập đã hết hạn, hãy đăng nhập lại'),
       ShareResult.noLocation => tr('Chưa có vị trí'),
       ShareResult.noPassword => tr('Chưa có mật khẩu'),
       ShareResult.unsupported => tr('Không chia sẻ được mạng này'),

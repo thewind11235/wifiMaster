@@ -59,7 +59,7 @@ Future<ShareResult> shareWifi(Wifi w, String password) async {
       security: w.security,
       lat: w.lat!,
       lng: w.lng!,
-    );
+    ).timeout(const Duration(seconds: 20));
     myShared.value = {...myShared.value, w.ssid: n.id};
     return ShareResult.ok;
   } on BackendException catch (e) {
@@ -73,13 +73,41 @@ Future<ShareResult> shareWifi(Wifi w, String password) async {
   }
 }
 
+/// Chia sẻ nhiều mạng, vài mạng một lúc. [read] đọc mật khẩu từ máy (null: không đọc được).
+/// Dừng khi hết phiên đăng nhập hoặc [stopped]; mạng chưa tới lượt không có trong kết quả.
+Future<Map<String, ShareResult>> shareMany(
+  List<Wifi> list, {
+  required Future<String?> Function(Wifi) read,
+  Future<ShareResult> Function(Wifi, String) share = shareWifi,
+  bool Function()? stopped,
+  void Function(int done)? onProgress,
+}) async {
+  final results = <String, ShareResult>{};
+  final queue = list.iterator;
+  var signedOut = false;
+  Future<void> worker() async {
+    while (!signedOut && stopped?.call() != true && queue.moveNext()) {
+      final w = queue.current;
+      final open = w.security == 'OPEN' || w.security == 'OWE';
+      final p = open ? '' : await read(w);
+      final r = p == null ? ShareResult.noPassword : await share(w, p);
+      results[w.ssid] = r;
+      if (r == ShareResult.signedOut) signedOut = true;
+      onProgress?.call(results.length);
+    }
+  }
+
+  await Future.wait([for (var i = 0; i < 4; i++) worker()]);
+  return results;
+}
+
 /// Ngừng chia sẻ; true nếu thành công.
 Future<bool> unshareWifi(String ssid) async {
   final t = authToken;
   final id = myShared.value[ssid];
   if (t == null || id == null) return false;
   try {
-    await _backend.unshare(t, id);
+    await _backend.unshare(t, id).timeout(const Duration(seconds: 20));
   } on BackendException catch (e) {
     if (e.unauthorized) {
       await signOut();

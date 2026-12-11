@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:wifi_master/account.dart';
+import 'package:wifi_master/auth.dart';
 import 'package:wifi_master/backend.dart';
 import 'package:wifi_master/history_page.dart';
 import 'package:wifi_master/l10n.dart';
@@ -15,6 +17,7 @@ import 'package:wifi_master/nearby_page.dart';
 import 'package:wifi_master/passwords_page.dart';
 import 'package:wifi_master/places.dart';
 import 'package:wifi_master/routes.dart';
+import 'package:wifi_master/share_page.dart';
 import 'package:wifi_master/sharing.dart';
 import 'package:wifi_master/wifi.dart';
 import 'package:wifi_master/wifi_map.dart';
@@ -421,6 +424,111 @@ void main() {
     await t.pumpAndSettle();
     expect(map.view.points.length, 1);
     expect(map.view.selected, isNull);
+  });
+
+  group('chọn mạng để chia sẻ', () {
+    Map net(String ssid, {String security = 'WPA2', bool located = true}) => {
+      'ssid': ssid, 'security': security, 'hasPassword': security != 'OPEN', 'connected': 1796976936183,
+      if (located) ...{'lat': 21.0, 'lng': 105.8},
+    };
+
+    Future<void> open(WidgetTester t, Future<ShareResult> Function(Wifi, String) share) async {
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async => switch (c.method) {
+        'list' => [net('Cafe A'), net('Cafe B'), net('Quan mo', security: 'OPEN'), net('Khong vi tri', located: false), net('Da chia se')],
+        'password' => 'pass-${(c.arguments as Map)['ssid']}',
+        _ => null,
+      });
+      authState.value = const AuthState(user: AuthUser(id: 1, displayName: 'A'), ready: true);
+      myShared.value = {'Da chia se': 7};
+      addTearDown(() {
+        authState.value = const AuthState(ready: true);
+        myShared.value = const {};
+      });
+      await t.pumpWidget(MaterialApp(home: SharePage(share: share)));
+      await t.pumpAndSettle();
+    }
+
+    Checkbox all(WidgetTester t) => t.widget(find.byType(Checkbox).first);
+
+    testWidgets('chọn tất cả: đủ, một phần, không; chỉ theo kết quả tìm', (t) async {
+      await open(t, (_, _) async => ShareResult.ok);
+      expect(find.text('Chọn tất cả (3)'), findsOneWidget); // bỏ mạng thiếu vị trí và mạng đã chia sẻ
+      expect(find.text('Khong vi tri'), findsNothing);
+      expect(find.text('Đang chia sẻ (1)'), findsOneWidget);
+      expect(all(t).value, false); // không chọn sẵn mạng nào
+      await t.tap(find.text('Chọn tất cả (3)'));
+      await t.pump();
+      expect(all(t).value, true);
+      expect(find.text('Chia sẻ 3 mạng'), findsOneWidget);
+      await t.tap(find.text('Cafe A'));
+      await t.pump();
+      expect(all(t).value, isNull);
+      await t.tap(find.text('Chọn tất cả (3)'));
+      await t.pump();
+      expect(all(t).value, true);
+      await t.tap(find.text('Chọn tất cả (3)'));
+      await t.pump();
+      expect(all(t).value, false);
+      await t.enterText(find.byType(TextField), 'cafe');
+      await t.pump();
+      await t.tap(find.text('Chọn tất cả (2)'));
+      await t.pump();
+      expect(find.text('Chia sẻ 2 mạng'), findsOneWidget);
+    });
+
+    testWidgets('hỏi lại rồi mới gửi; mạng hỏng vẫn được chọn để thử lại', (t) async {
+      final sent = <String, String>{};
+      await open(t, (w, p) async {
+        sent[w.ssid] = p;
+        return w.ssid == 'Cafe B' ? ShareResult.failed : ShareResult.ok;
+      });
+      await t.tap(find.text('Chọn tất cả (3)'));
+      await t.pump();
+      await t.tap(find.text('Chia sẻ 3 mạng'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Huỷ'));
+      await t.pumpAndSettle();
+      expect(sent, isEmpty);
+      await t.tap(find.text('Chia sẻ 3 mạng'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Chia sẻ'));
+      await t.pumpAndSettle();
+      expect(sent, {'Cafe A': 'pass-Cafe A', 'Cafe B': 'pass-Cafe B', 'Quan mo': ''});
+      expect(find.text('Đã chia sẻ 2 mạng, 1 mạng chưa được'), findsOneWidget);
+      expect(find.text('Chia sẻ 1 mạng'), findsOneWidget);
+    });
+
+    testWidgets('chưa đăng nhập thì mời đăng nhập Google', (t) async {
+      await open(t, (_, _) async => ShareResult.ok);
+      authState.value = const AuthState(ready: true);
+      await t.pumpAndSettle();
+      expect(find.text('Tiếp tục với Google'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNothing);
+    });
+
+    test('hết phiên giữa chừng thì dừng', () async {
+      final list = [for (var i = 0; i < 20; i++) Wifi.from(net('N$i'))];
+      var n = 0;
+      final r = await shareMany(list, read: (_) async => 'pass1234', share: (_, _) async {
+        n++;
+        return ShareResult.signedOut;
+      });
+      expect(n, lessThanOrEqualTo(4));
+      expect(r.length, n);
+    });
+  });
+
+  testWidgets('tài khoản: mời đăng ký, đăng nhập xong hiện hồ sơ', (t) async {
+    authState.value = const AuthState(ready: true);
+    addTearDown(() => authState.value = const AuthState(ready: true));
+    await t.pumpWidget(const MaterialApp(home: AccountPage()));
+    expect(find.text('Đăng ký hoặc đăng nhập'), findsOneWidget);
+    expect(find.text('Tiếp tục với Google'), findsOneWidget);
+    authState.value = const AuthState(user: AuthUser(id: 1, displayName: 'An', email: 'an@example.test'), ready: true);
+    await t.pumpAndSettle();
+    expect(find.text('An'), findsOneWidget);
+    expect(find.text('Chọn mạng để chia sẻ'), findsOneWidget);
+    expect(find.text('Đăng xuất'), findsOneWidget);
   });
 
   testWidgets('bản đồ: mở kèm điểm cần đến thì tự chỉ đường', (t) async {

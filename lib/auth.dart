@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -21,8 +20,9 @@ class AuthState {
 
 final ValueNotifier<AuthState> authState = ValueNotifier(const AuthState());
 
-/// Whether Google sign-in has been configured (serverClientId filled in).
-bool get authConfigured => kGoogleServerClientId.isNotEmpty;
+/// Whether Google sign-in can work here. iOS still needs its own OAuth client
+/// (GIDClientID + URL scheme in Info.plist); without it the SDK crashes the app.
+bool get authConfigured => kGoogleServerClientId.isNotEmpty && defaultTargetPlatform != TargetPlatform.iOS;
 
 const _storage = FlutterSecureStorage();
 const _kToken = 'jwt';
@@ -34,81 +34,74 @@ String? _token;
 /// The current app session token (Bearer), or null if signed out.
 String? get authToken => _token;
 
-/// Load any stored session, then wire up Google Sign-In. Call once at startup.
+/// Load any stored session. Call once at startup.
 Future<void> initAuth() async {
   try {
     final t = await _storage.read(key: _kToken);
     final u = await _storage.read(key: _kUser);
     if (t != null && u != null) {
+      final user = AuthUser.fromJson(jsonDecode(u) as Map<String, dynamic>);
       _token = t;
-      authState.value = AuthState(
-        user: AuthUser.fromJson(jsonDecode(u) as Map<String, dynamic>),
-        ready: true,
-      );
-    } else {
-      authState.value = const AuthState(ready: true);
+      authState.value = AuthState(user: user, ready: true);
+      return;
     }
   } catch (_) {
-    authState.value = const AuthState(ready: true);
+    // Unreadable session: start signed out.
   }
+  authState.value = const AuthState(ready: true);
+}
 
-  if (!authConfigured) return;
+Future<void>? _google;
 
+/// GoogleSignIn.initialize must run exactly once; retried only if it failed.
+Future<void> _initGoogle() async {
   try {
-    await GoogleSignIn.instance.initialize(serverClientId: kGoogleServerClientId);
-    GoogleSignIn.instance.authenticationEvents.listen(
-      _onAuthEvent,
-      onError: (_) {},
-    );
-    final attempt = GoogleSignIn.instance.attemptLightweightAuthentication();
-    if (attempt != null) unawaited(attempt);
+    await (_google ??= GoogleSignIn.instance.initialize(serverClientId: kGoogleServerClientId));
   } catch (_) {
-    // Keep any stored session usable even if Google init fails.
+    _google = null;
+    rethrow;
   }
 }
 
-Future<void> _onAuthEvent(GoogleSignInAuthenticationEvent event) async {
-  switch (event) {
-    case GoogleSignInAuthenticationEventSignIn(:final user):
-      final idToken = user.authentication.idToken;
-      if (idToken == null) return;
-      try {
-        final res = await _backend.authGoogle(idToken);
-        _token = res.token;
-        await _storage.write(key: _kToken, value: res.token);
-        await _storage.write(key: _kUser, value: jsonEncode(res.user.toJson()));
-        authState.value = AuthState(user: res.user, ready: true);
-      } catch (_) {
-        // Keep previous state on backend failure.
-      }
-    case GoogleSignInAuthenticationEventSignOut():
-      await _clear();
-  }
-}
+enum SignInResult { ok, cancelled, unavailable, failed }
 
-/// Start interactive Google sign-in. The actual session is set by the
-/// authentication event handler. Returns false if not configured/unsupported.
-Future<bool> signIn() async {
-  if (!authConfigured) return false;
+/// Interactive Google sign-in, which is also sign-up: the backend creates the
+/// account the first time. Only [SignInResult.ok] once our own session exists.
+Future<SignInResult> signIn() async {
+  if (!authConfigured) return SignInResult.unavailable;
   try {
-    if (!GoogleSignIn.instance.supportsAuthenticate()) return false;
-    await GoogleSignIn.instance.authenticate();
-    return true;
-  } catch (_) {
-    return false;
+    await _initGoogle();
+    if (!GoogleSignIn.instance.supportsAuthenticate()) return SignInResult.unavailable;
+    final account = await GoogleSignIn.instance.authenticate();
+    final idToken = account.authentication.idToken;
+    if (idToken == null) return SignInResult.failed;
+    final res = await _backend.authGoogle(idToken).timeout(const Duration(seconds: 20));
+    await _storage.write(key: _kToken, value: res.token);
+    await _storage.write(key: _kUser, value: jsonEncode(res.user.toJson()));
+    _token = res.token;
+    authState.value = AuthState(user: res.user, ready: true);
+    return SignInResult.ok;
+  } on GoogleSignInException catch (e) {
+    debugPrint('Google sign-in: ${e.code.name} ${e.description ?? ''}');
+    return e.code == GoogleSignInExceptionCode.canceled || e.code == GoogleSignInExceptionCode.interrupted
+        ? SignInResult.cancelled
+        : SignInResult.failed;
+  } catch (e) {
+    debugPrint('Sign-in failed: ${e.runtimeType}');
+    return SignInResult.failed;
   }
 }
 
 Future<void> signOut() async {
+  _token = null;
+  authState.value = const AuthState(ready: true);
   try {
+    await _storage.delete(key: _kToken);
+    await _storage.delete(key: _kUser);
+  } catch (_) {}
+  if (!authConfigured) return;
+  try {
+    await _initGoogle();
     await GoogleSignIn.instance.signOut();
   } catch (_) {}
-  await _clear();
-}
-
-Future<void> _clear() async {
-  _token = null;
-  await _storage.delete(key: _kToken);
-  await _storage.delete(key: _kUser);
-  authState.value = const AuthState(ready: true);
 }

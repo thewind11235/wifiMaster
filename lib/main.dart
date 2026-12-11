@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'account.dart';
 import 'auth.dart';
 import 'history_page.dart';
 import 'l10n.dart';
@@ -172,6 +173,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           const Text('wifiMaster', style: TextStyle(fontWeight: FontWeight.w700)),
         ]),
         actions: [
+          const AccountButton(),
           IconButton(
             tooltip: tr('Cài đặt'),
             icon: const Icon(Icons.settings_outlined),
