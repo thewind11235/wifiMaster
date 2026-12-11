@@ -42,9 +42,9 @@ const translations = <String, (String, String)>{
   'Phiên đăng nhập đã hết hạn, hãy đăng nhập lại': ('Your session expired, please sign in again', '세션이 만료되었습니다. 다시 로그인하세요'),
   'Đăng ký hoặc đăng nhập': ('Sign up or sign in', '가입 또는 로그인'),
   'Tiếp tục với Google': ('Continue with Google', 'Google로 계속하기'),
-  'Chia sẻ Wi-Fi và xem mạng người khác chia sẻ. Lần đầu đăng nhập, tài khoản được tạo tự động.': (
-    'Share your Wi-Fi and see networks shared by others. Your account is created the first time you sign in.',
-    'Wi-Fi를 공유하고 다른 사람이 공유한 네트워크를 확인하세요. 처음 로그인하면 계정이 자동으로 생성됩니다.',
+  'Bạn cần đăng nhập để dùng wifiMaster. Lần đầu đăng nhập, tài khoản được tạo tự động.': (
+    'You need to sign in to use wifiMaster. Your account is created the first time you sign in.',
+    'wifiMaster를 사용하려면 로그인하세요. 처음 로그인하면 계정이 자동으로 생성됩니다.',
   ),
   'Chọn mạng để chia sẻ': ('Choose networks to share', '공유할 네트워크 선택'),
   'Đưa Wi-Fi bạn chọn lên bản đồ chung.': ('Put the Wi-Fi you choose on the shared map.', '선택한 Wi-Fi를 공유 지도에 올립니다.'),

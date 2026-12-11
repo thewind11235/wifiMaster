@@ -44,13 +44,53 @@ class App extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: _theme(Brightness.light),
     darkTheme: _theme(Brightness.dark),
-    home: const Home(),
+    home: const Gate(),
   ));
 }
 
 void toast(BuildContext context, String text) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
+
+/// Phải đăng nhập mới dùng được app. Nơi chưa có đăng nhập Google (iOS) thì cho qua,
+/// nếu không sẽ không ai vào được.
+class Gate extends StatefulWidget {
+  const Gate({super.key});
+  @override
+  State<Gate> createState() => _GateState();
+}
+
+class _GateState extends State<Gate> {
+  @override
+  void initState() {
+    super.initState();
+    authState.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    authState.removeListener(_changed);
+    super.dispose();
+  }
+
+  /// Đăng xuất hoặc hết phiên: đóng mọi trang, hộp thoại đang mở phía trên.
+  void _changed() {
+    if (authConfigured && !authState.value.signedIn) Navigator.of(context).popUntil((r) => r.isFirst);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Localizations.localeOf(context); // vẽ lại khi đổi ngôn ngữ
+    final s = authState.value;
+    if (s.signedIn || !authConfigured) return const Home();
+    return Scaffold(
+      body: SafeArea(
+        child: s.ready ? const SignInPrompt() : const Center(child: CircularProgressIndicator()),
+      ),
+    );
+  }
+}
 
 class Home extends StatefulWidget {
   const Home({super.key});

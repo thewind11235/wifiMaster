@@ -138,7 +138,7 @@ class _SignInPromptState extends State<SignInPrompt> {
         const SizedBox(height: 8),
         Text(
           authConfigured
-              ? tr('Chia sẻ Wi-Fi và xem mạng người khác chia sẻ. Lần đầu đăng nhập, tài khoản được tạo tự động.')
+              ? tr('Bạn cần đăng nhập để dùng wifiMaster. Lần đầu đăng nhập, tài khoản được tạo tự động.')
               : tr('Đăng nhập Google chưa được cấu hình.'),
           textAlign: TextAlign.center,
         ),

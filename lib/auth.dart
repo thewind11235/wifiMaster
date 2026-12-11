@@ -37,8 +37,8 @@ String? get authToken => _token;
 /// Load any stored session. Call once at startup.
 Future<void> initAuth() async {
   try {
-    final t = await _storage.read(key: _kToken);
-    final u = await _storage.read(key: _kUser);
+    final t = await _storage.read(key: _kToken).timeout(const Duration(seconds: 5));
+    final u = await _storage.read(key: _kUser).timeout(const Duration(seconds: 5));
     if (t != null && u != null) {
       final user = AuthUser.fromJson(jsonDecode(u) as Map<String, dynamic>);
       _token = t;

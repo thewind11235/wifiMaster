@@ -42,6 +42,7 @@ class FakeMap implements MapHandle {
 void main() {
   setUp(() {
     language.value = 'vi';
+    authState.value = const AuthState(user: AuthUser(id: 1, displayName: 'An'), ready: true);
     routes = Routes(gap: Duration.zero, client: MockClient((_) async => http.Response('', 503)));
     places = Places(gap: Duration.zero, client: MockClient((_) async => http.Response('', 503)));
   });
@@ -516,6 +517,39 @@ void main() {
       expect(n, lessThanOrEqualTo(4));
       expect(r.length, n);
     });
+  });
+
+  testWidgets('phải đăng nhập mới vào được app; đăng xuất thì đóng mọi trang', (t) async {
+    final calls = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+      calls.add(c.method);
+      return switch (c.method) {
+        'status' => {'platform': 'android', 'permission': true, 'wifiOn': true, 'locationOn': true, 'monitor': true},
+        'list' => [{'ssid': 'Nha', 'security': 'WPA2', 'hasPassword': true}],
+        _ => null,
+      };
+    });
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster/events'), (_) async => null);
+    authState.value = const AuthState(); // đang đọc phiên đã lưu: chưa hỏi đăng nhập
+    await t.pumpWidget(const App());
+    await t.pump();
+    expect(find.text('Tiếp tục với Google'), findsNothing);
+    authState.value = const AuthState(ready: true);
+    await t.pumpAndSettle();
+    expect(find.text('Tiếp tục với Google'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(calls, isEmpty); // chưa đọc Wi-Fi, chưa xin quyền
+    authState.value = const AuthState(user: AuthUser(id: 1, displayName: 'An'), ready: true);
+    await t.pumpAndSettle();
+    expect(find.text('Nha'), findsOneWidget);
+    await t.tap(find.byTooltip('Tài khoản'));
+    await t.pumpAndSettle();
+    expect(find.byType(AccountPage), findsOneWidget);
+    authState.value = const AuthState(ready: true);
+    await t.pumpAndSettle();
+    expect(find.byType(AccountPage), findsNothing);
+    expect(find.text('Nha'), findsNothing);
+    expect(find.text('Tiếp tục với Google'), findsOneWidget);
   });
 
   testWidgets('tài khoản: mời đăng ký, đăng nhập xong hiện hồ sơ', (t) async {

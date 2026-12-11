@@ -106,9 +106,9 @@
     "semantic_hash": ""
   },
   "lib/main.dart": {
-    "mtime": 1796983427.1701238,
-    "seen": 1796983540.610081,
-    "ast_hash": "3c4b14ef1572f29d512e76dfd8e77279",
+    "mtime": 1796983786.3470683,
+    "seen": 1796983893.0158238,
+    "ast_hash": "e194103642898ff6481d8d66416acba2",
     "semantic_hash": ""
   },
   "lib/nearby_page.dart": {
@@ -130,9 +130,9 @@
     "semantic_hash": ""
   },
   "test/app_test.dart": {
-    "mtime": 1796983427.1715658,
-    "seen": 1796983540.610093,
-    "ast_hash": "090a7f561051e848540178520498c1d7",
+    "mtime": 1796983786.3501353,
+    "seen": 1796983893.015834,
+    "ast_hash": "7e63192c698099ec48c99bd660698f3e",
     "semantic_hash": ""
   },
   "tool/import_saved_wifi.sh": {
@@ -328,9 +328,9 @@
     "semantic_hash": ""
   },
   "lib/l10n.dart": {
-    "mtime": 1796983427.1712542,
-    "seen": 1796983540.610081,
-    "ast_hash": "14396cd2df3b73583a61330c59e5da4a",
+    "mtime": 1796983786.3498006,
+    "seen": 1796983893.0158238,
+    "ast_hash": "9c2d749f54c2f70421c3805061ccf1f6",
     "semantic_hash": ""
   },
   "lib/map_page.dart": {
@@ -436,15 +436,15 @@
     "semantic_hash": ""
   },
   "lib/account.dart": {
-    "mtime": 1796983427.1351724,
-    "seen": 1796983540.610077,
-    "ast_hash": "e0779a3b7a1ab0041572e2e41a587e96",
+    "mtime": 1796983786.3491304,
+    "seen": 1796983893.01582,
+    "ast_hash": "1f30fcf0ff2d45220bcf81c2c96a6f05",
     "semantic_hash": ""
   },
   "lib/auth.dart": {
-    "mtime": 1796983427.1694808,
-    "seen": 1796983540.6100779,
-    "ast_hash": "25f33b6e12e163b20d60ec4273b58f3d",
+    "mtime": 1796983786.3486822,
+    "seen": 1796983893.015821,
+    "ast_hash": "fadbb1882cf86e766ae1aec9bb28f717",
     "semantic_hash": ""
   },
   "lib/backend.dart": {
