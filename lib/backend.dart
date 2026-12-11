@@ -175,6 +175,32 @@ class BackendApi {
   Future<void> unshare(String token, int id) async =>
       _decode(await _client.delete(Uri.parse('$kBackendBaseUrl/networks/$id'), headers: _auth(token)));
 
+  /// The user's sample passwords for the scanner (newest first, no SSID).
+  Future<List<String>> samplePasswords(String token) async {
+    final r = await _client.get(Uri.parse('$kBackendBaseUrl/passwords'), headers: _auth(token));
+    return [for (final p in _decode(r) as List) p as String];
+  }
+
+  /// Add a sample password; returns the full list.
+  Future<List<String>> addSamplePassword(String token, String password) async {
+    final r = await _client.post(
+      Uri.parse('$kBackendBaseUrl/passwords'),
+      headers: _auth(token, json: true),
+      body: jsonEncode({'password': password}),
+    );
+    return [for (final p in _decode(r) as List) p as String];
+  }
+
+  /// Remove a sample password; returns the full list.
+  Future<List<String>> removeSamplePassword(String token, String password) async {
+    final r = await _client.delete(
+      Uri.parse('$kBackendBaseUrl/passwords'),
+      headers: _auth(token, json: true),
+      body: jsonEncode({'password': password}),
+    );
+    return [for (final p in _decode(r) as List) p as String];
+  }
+
   /// Validate a stored session token and return the current user.
   Future<AuthUser?> me(String token) async {
     final r = await _client.get(

@@ -1,11 +1,11 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'auth.dart';
 import 'history_page.dart';
 import 'l10n.dart';
 import 'main.dart';
+import 'password_book.dart';
 import 'wifi.dart';
 
 typedef _Entry = ({String ssid, String security, String password});
@@ -81,20 +81,17 @@ class _PasswordsPageState extends State<PasswordsPage> {
   Future<void> _load() async {
     try {
       final all = await Api.list();
-      final raw = await Api.get('passwordBook');
-      final custom = <String>[];
-      if (raw != null && raw.isNotEmpty) {
-        try {
-          for (final e in jsonDecode(raw) as List) {
-            if (e is String && e.isNotEmpty) custom.add(e);
-          }
-        } catch (_) {}
-      }
+      final custom = await readLocalPasswordBook();
       if (mounted) {
         setState(() {
           _list = [for (final w in all) if (w.hasPassword) w];
           _custom = custom;
         });
+      }
+      // Signed in: pull the account's book (and push local-only items up).
+      if (authToken != null) {
+        final synced = await syncPasswordBook();
+        if (mounted) setState(() => _custom = synced);
       }
     } on PlatformException {
       if (mounted) toast(context, tr('Có lỗi xảy ra'));
@@ -127,9 +124,8 @@ class _PasswordsPageState extends State<PasswordsPage> {
       builder: (_) => PasswordDialog(title: tr('Thêm mật khẩu'), action: tr('Lưu'), security: 'WPA3'),
     );
     if (p == null) return;
-    final next = [p, ..._custom.where((e) => e != p)];
     try {
-      await Api.set('passwordBook', jsonEncode(next));
+      final next = await addSamplePassword(p);
       if (!mounted) return;
       setState(() => _custom = next);
       toast(context, tr('Đã lưu mật khẩu'));
@@ -139,9 +135,8 @@ class _PasswordsPageState extends State<PasswordsPage> {
   }
 
   Future<void> _removeCustom(String p) async {
-    final next = [for (final e in _custom) if (e != p) e];
     try {
-      await Api.set('passwordBook', jsonEncode(next));
+      final next = await removeSamplePassword(p);
       if (mounted) setState(() => _custom = next);
     } on PlatformException {
       if (mounted) toast(context, tr('Có lỗi xảy ra'));

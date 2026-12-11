@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'dart:async';
+
 import 'auth.dart';
 import 'l10n.dart';
+import 'password_book.dart';
 import 'main.dart';
 import 'share_page.dart';
 
 /// Mở hộp đăng nhập Google và báo kết quả; true nếu đã đăng nhập.
 Future<bool> signInFrom(BuildContext context) async {
   final r = await signIn();
+  if (r == SignInResult.ok) unawaited(syncPasswordBook());
   if (context.mounted) {
     final text = switch (r) {
       SignInResult.ok => null,

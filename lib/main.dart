@@ -10,6 +10,7 @@ import 'history_page.dart';
 import 'l10n.dart';
 import 'map_page.dart';
 import 'nearby_page.dart';
+import 'password_book.dart';
 import 'routes.dart';
 import 'settings_page.dart';
 import 'sharing.dart';
@@ -22,7 +23,7 @@ Future<void> main() async {
   } on PlatformException {
     // Giữ ngôn ngữ hệ thống.
   }
-  unawaited(initAuth());
+  unawaited(initAuth().then((_) => syncPasswordBook()));
   initSharing();
   runApp(const App());
 }
