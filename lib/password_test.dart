@@ -23,6 +23,7 @@ class _PasswordTestDialogState extends State<_PasswordTestDialog> {
   List<PasswordTestResult>? _results;
   String? _error;
   bool _cancelling = false;
+  bool _stopped = false;
 
   @override
   void initState() {
@@ -49,10 +50,14 @@ class _PasswordTestDialogState extends State<_PasswordTestDialog> {
     }
   }
 
+  // Dừng giữa chừng: báo cho native dừng, KHÔNG đóng hộp thoại. Lần thử đang chạy
+  // sẽ trả về những mạng đã thử xong — mật khẩu nào tìm được đã lưu và dùng được ngay.
   Future<void> _cancel() async {
-    setState(() => _cancelling = true);
+    setState(() {
+      _cancelling = true;
+      _stopped = true;
+    });
     await Api.cancelPasswordTest();
-    if (mounted) Navigator.pop(context, null);
   }
 
   @override
@@ -71,7 +76,7 @@ class _PasswordTestDialogState extends State<_PasswordTestDialog> {
       ),
       actions: [
         if (results == null && error == null)
-          TextButton(onPressed: _cancelling ? null : _cancel, child: Text(tr('Huỷ')))
+          TextButton(onPressed: _cancelling ? null : _cancel, child: Text(tr('Dừng')))
         else
           FilledButton(onPressed: () => Navigator.pop(context, results), child: Text(tr('Đóng'))),
       ],
@@ -83,7 +88,9 @@ class _PasswordTestDialogState extends State<_PasswordTestDialog> {
     final total = p?.total ?? 0;
     final done = p?.done ?? 0;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(tr('Đang thử mật khẩu cho các mạng đang thấy…')),
+      Text(_cancelling
+          ? tr('Đang dừng, giữ lại các mạng đã thử xong…')
+          : tr('Đang thử mật khẩu cho các mạng đang thấy…')),
       const SizedBox(height: 16),
       LinearProgressIndicator(value: total == 0 ? null : done / total),
       const SizedBox(height: 8),
@@ -102,6 +109,15 @@ class _PasswordTestDialogState extends State<_PasswordTestDialog> {
     final nothing = matched.isEmpty && wrong == 0 && unsupported == 0 && skipped == 0;
     return SingleChildScrollView(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (_stopped) ...[
+          Text(
+            matched.isEmpty
+                ? tr('Đã dừng. Chưa tìm được mật khẩu nào trong các mạng đã thử.')
+                : tr('Đã dừng. Các mật khẩu tìm được dưới đây đã lưu và dùng được.'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+        ],
         if (matched.isNotEmpty) ...[
           Text(tr('Mật khẩu đúng'), style: Theme.of(context).textTheme.titleSmall),
           for (final r in matched)
@@ -117,7 +133,7 @@ class _PasswordTestDialogState extends State<_PasswordTestDialog> {
         if (wrong > 0) Text(tr('{0} mạng thử nhưng sai mật khẩu', [wrong])),
         if (unsupported > 0) Text(tr('{0} mạng máy không cho thử tự động', [unsupported])),
         if (skipped > 0) Text(tr('{0} mạng bị bỏ qua', [skipped])),
-        if (nothing) Text(tr('Không có mạng nào để thử')),
+        if (nothing && !_stopped) Text(tr('Không có mạng nào để thử')),
         if (unsupported > 0) ...[
           const SizedBox(height: 12),
           Text(

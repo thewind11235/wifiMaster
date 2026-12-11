@@ -88,6 +88,19 @@ const translations = <String, (String, String)>{
   'Mạng không còn ở đây': ('Network is no longer here', '더 이상 여기에 없는 네트워크'),
   'Đã gửi báo cáo': ('Report sent', '신고를 보냈습니다'),
   'Huỷ': ('Cancel', '취소'),
+  'Dừng': ('Stop', '중지'),
+  'Đang dừng, giữ lại các mạng đã thử xong…': (
+    'Stopping, keeping the networks already tested…',
+    '중지하는 중, 이미 테스트한 네트워크는 유지합니다…',
+  ),
+  'Đã dừng. Chưa tìm được mật khẩu nào trong các mạng đã thử.': (
+    'Stopped. No password found among the networks tested.',
+    '중지되었습니다. 테스트한 네트워크에서 비밀번호를 찾지 못했습니다.',
+  ),
+  'Đã dừng. Các mật khẩu tìm được dưới đây đã lưu và dùng được.': (
+    'Stopped. The passwords found below are saved and ready to use.',
+    '중지되었습니다. 아래 찾은 비밀번호는 저장되어 바로 사용할 수 있습니다.',
+  ),
   'Lưu': ('Save', '저장'),
   'Xoá': ('Delete', '삭제'),
   'Bật': ('Turn on', '켜기'),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -912,6 +913,43 @@ void main() {
     expect(find.text('Nha'), findsOneWidget);
     expect(find.text('matkhau123'), findsOneWidget);
     expect(find.text('1 mạng thử nhưng sai mật khẩu'), findsOneWidget);
+    await t.tap(find.text('Đóng'));
+    await t.pumpAndSettle();
+    expect(find.text('Tìm thấy 1 mật khẩu đúng'), findsOneWidget);
+    await t.pumpAndSettle(const Duration(seconds: 3));
+  });
+
+  testWidgets('thử mật khẩu: dừng giữa chừng vẫn giữ kết quả đã có', (t) async {
+    final m = t.binding.defaultBinaryMessenger;
+    final cancelled = Completer<void>();
+    m.setMockMethodCallHandler(const MethodChannel('wifimaster/test'), (_) async => null);
+    m.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async => switch (c.method) {
+      // Mô phỏng native: chỉ trả kết quả sau khi người dùng bấm Dừng, kèm những mạng đã thử xong.
+      'testPasswords' => await cancelled.future.then((_) => [
+        {'ssid': 'Nha', 'password': 'matkhau123', 'status': 'matched'},
+      ]),
+      'cancelTest' => () {
+        if (!cancelled.isCompleted) cancelled.complete();
+        return null;
+      }(),
+      _ => null,
+    });
+    final status = Status.from(
+      {'platform': 'android', 'ssid': null, 'permission': true, 'wifiOn': true, 'locationOn': true, 'monitor': true},
+    );
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: NearbyPage(status: status, wifis: const [], active: true))));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Thử mật khẩu trong sổ'));
+    await t.pump();
+    // Đang chạy: có nút Dừng, chưa có kết quả.
+    expect(find.text('Dừng'), findsOneWidget);
+    expect(find.text('Mật khẩu đúng'), findsNothing);
+    await t.tap(find.text('Dừng'));
+    await t.pumpAndSettle();
+    // Sau khi dừng: hiện mạng đã thử thành công, có ghi chú và nút Đóng.
+    expect(find.text('Đã dừng. Các mật khẩu tìm được dưới đây đã lưu và dùng được.'), findsOneWidget);
+    expect(find.text('matkhau123'), findsOneWidget);
+    expect(find.text('Đóng'), findsOneWidget);
     await t.tap(find.text('Đóng'));
     await t.pumpAndSettle();
     expect(find.text('Tìm thấy 1 mật khẩu đúng'), findsOneWidget);
