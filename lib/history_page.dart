@@ -29,6 +29,33 @@ class _HistoryPageState extends State<HistoryPage> {
   String _query = '';
   bool _syncing = false;
 
+  // Load dần: chỉ dựng [_pageSize] thẻ đầu, cuộn gần cuối thì nạp thêm một trang nữa.
+  // Giữ widget tree nhỏ để không giật khi lịch sử có hàng nghìn mạng.
+  static const _pageSize = 40;
+  int _visible = _pageSize;
+  int _filteredCount = 0; // số mạng sau khi lọc ở lần build gần nhất
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    final pos = _scroll.position;
+    if (pos.pixels >= pos.maxScrollExtent - 600 && _visible < _filteredCount) {
+      setState(() => _visible += _pageSize);
+    }
+  }
+
   /// Đồng bộ Wi-Fi (kèm mật khẩu) từ máy qua Shizuku. Tự lo trạng thái Shizuku: chưa bật, chưa cấp quyền.
   Future<void> _sync() async {
     final String status;
@@ -98,13 +125,21 @@ class _HistoryPageState extends State<HistoryPage> {
     final i = list.indexWhere((w) => w.ssid == widget.current);
     if (i > 0) list.insert(0, list.removeAt(i));
 
+    _filteredCount = list.length;
+    final shown = list.length <= _visible ? list : list.sublist(0, _visible);
+    final hasMore = list.length > shown.length;
+
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Row(children: [
           Expanded(
             child: TextField(
-              onChanged: (v) => setState(() => _query = v),
+              // Đổi từ khoá thì xem lại từ đầu danh sách (nạp lại trang đầu).
+              onChanged: (v) => setState(() {
+                _query = v;
+                _visible = _pageSize;
+              }),
               decoration: InputDecoration(
                 hintText: tr('Tìm trong {0} mạng', [widget.wifis.length]),
                 prefixIcon: const Icon(Icons.search),
@@ -146,15 +181,25 @@ class _HistoryPageState extends State<HistoryPage> {
                   ),
                 ])
               : ListView.builder(
+                  controller: _scroll,
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-                  itemCount: list.length,
-                  itemBuilder: (_, i) => WifiCard(
-                    key: ValueKey(list[i].ssid),
-                    wifi: list[i],
-                    connected: list[i].ssid == widget.current,
-                    here: widget.here,
-                    onShowOnMap: widget.onShowOnMap,
-                  ),
+                  // Thêm 1 ô ở cuối làm chỉ báo "đang nạp thêm" khi còn mạng chưa hiện.
+                  itemCount: shown.length + (hasMore ? 1 : 0),
+                  itemBuilder: (_, i) {
+                    if (i >= shown.length) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 20),
+                        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                      );
+                    }
+                    return WifiCard(
+                      key: ValueKey(shown[i].ssid),
+                      wifi: shown[i],
+                      connected: shown[i].ssid == widget.current,
+                      here: widget.here,
+                      onShowOnMap: widget.onShowOnMap,
+                    );
+                  },
                 ),
         ),
       ),
