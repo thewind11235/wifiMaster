@@ -1,0 +1,715 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:wifi_master/history_page.dart';
+import 'package:wifi_master/l10n.dart';
+import 'package:wifi_master/main.dart';
+import 'package:wifi_master/map_page.dart';
+import 'package:wifi_master/nearby_page.dart';
+import 'package:wifi_master/passwords_page.dart';
+import 'package:wifi_master/places.dart';
+import 'package:wifi_master/routes.dart';
+import 'package:wifi_master/wifi.dart';
+import 'package:wifi_master/wifi_map.dart';
+import 'package:wifi_master/wifi_qr.dart';
+
+/// Bản đồ giả: giữ lại những gì MapPage muốn hiện.
+class FakeMap implements MapHandle {
+  late MapView view;
+  final fits = <int>[];
+  Widget call(MapView v) {
+    view = v;
+    v.onReady(this);
+    return const SizedBox.expand();
+  }
+
+  @override
+  Future<void> moveTo(Position p, double zoom) async {}
+  @override
+  Future<void> fit(List<Position> points) async => fits.add(points.length);
+}
+
+void main() {
+  setUp(() {
+    language.value = 'vi';
+    routes = Routes(gap: Duration.zero, client: MockClient((_) async => http.Response('', 503)));
+    places = Places(gap: Duration.zero, client: MockClient((_) async => http.Response('', 503)));
+  });
+
+  testWidgets('lịch sử: ẩn/hiện, chép tên và mật khẩu riêng', (t) async {
+    final m = t.binding.defaultBinaryMessenger;
+    String? clip;
+    m.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async => switch (c.method) {
+      'status' => {'platform': 'android', 'ssid': 'Nha', 'permission': true, 'wifiOn': true, 'locationOn': true, 'monitor': true},
+      'list' => [
+        {'ssid': 'Quan', 'security': 'OPEN', 'hasPassword': false},
+        {'ssid': 'Nha', 'security': 'WPA2', 'hasPassword': true, 'lat': 10.5, 'lng': 106.5},
+      ],
+      'position' => {'lat': 10.51, 'lng': 106.5},
+      'password' => 'matkhau123',
+      _ => null,
+    });
+    m.setMockMethodCallHandler(const MethodChannel('wifimaster/events'), (_) async => null);
+    m.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+      if (c.method == 'Clipboard.setData') clip = (c.arguments as Map)['text'];
+      return null;
+    });
+    await t.pumpWidget(const App());
+    await t.pumpAndSettle();
+    expect(find.text('Cách bạn 1,1 km (đường chim bay)'), findsOneWidget);
+    expect(find.text('matkhau123'), findsNothing);
+    await t.tap(find.byTooltip('Hiện mật khẩu'));
+    await t.pumpAndSettle();
+    expect(find.text('matkhau123'), findsOneWidget);
+    await t.tap(find.byTooltip('Chép tên').first); // mạng đang kết nối lên đầu
+    await t.pump();
+    expect(clip, 'Nha');
+    await t.tap(find.byTooltip('Chép mật khẩu'));
+    await t.pump();
+    expect(clip, 'matkhau123');
+    await t.pumpAndSettle(const Duration(seconds: 3));
+    await t.enterText(find.byType(TextField), 'quan');
+    await t.pump();
+    expect(find.text('Nha'), findsNothing);
+  });
+
+  test('đồng bộ: thêm, bỏ, giữ mạng đang kết nối', () {
+    final app = [for (final s in ['A', 'B', 'C']) Wifi.from({'ssid': s})];
+    final p = syncPlan(app, {'A': 'WPA2', 'D': 'OPEN'}, 'C');
+    expect(p.add, {'D': 'OPEN'});
+    expect(p.remove, ['B']);
+  });
+
+  testWidgets('nút đồng bộ: lấy Wi-Fi kèm mật khẩu qua Shizuku', (t) async {
+    final calls = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+      calls.add(c.method);
+      return switch (c.method) {
+        'shizukuStatus' => 'ready',
+        'shizukuSync' => 5,
+        _ => null,
+      };
+    });
+    var refreshed = false;
+    await t.pumpWidget(MaterialApp(home: Scaffold(body:
+        HistoryPage(wifis: const [], current: null, here: null, onRefresh: () async { refreshed = true; }))));
+    await t.tap(find.byTooltip('Đồng bộ Wi-Fi từ máy'));
+    await t.pumpAndSettle();
+    expect(calls, containsAll(['shizukuStatus', 'shizukuSync']));
+    expect(refreshed, isTrue); // nạp xong thì làm mới danh sách
+    expect(find.textContaining('Đã đồng bộ 5 mạng'), findsOneWidget);
+  });
+
+  testWidgets('nút đồng bộ: Shizuku chưa sẵn sàng thì hướng dẫn, không đồng bộ', (t) async {
+    final calls = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+      calls.add(c.method);
+      return c.method == 'shizukuStatus' ? 'notReady' : null;
+    });
+    await t.pumpWidget(MaterialApp(home: Scaffold(body:
+        HistoryPage(wifis: const [], current: null, here: null, onRefresh: () async {}))));
+    await t.tap(find.byTooltip('Đồng bộ Wi-Fi từ máy'));
+    await t.pumpAndSettle();
+    expect(find.text('Shizuku chưa sẵn sàng'), findsOneWidget);
+    expect(calls, isNot(contains('shizukuSync'))); // chưa sẵn sàng thì không đọc
+    await t.tap(find.text('Huỷ'));
+    await t.pumpAndSettle();
+  });
+
+  for (final answer in ['ok', 'failed', 'settings']) {
+    testWidgets('quên mạng: $answer', (t) async {
+      final calls = <String>[];
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+        calls.add(c.method);
+        return c.method == 'forget' ? answer : null;
+      });
+      final w = Wifi.from({'ssid': 'Nha', 'security': 'WPA2', 'hasPassword': true});
+      Widget app(TargetPlatform p) => MaterialApp(key: ValueKey(p), theme: ThemeData(platform: p), home: Scaffold(body: WifiCard(wifi: w, connected: false)));
+      await t.pumpWidget(app(TargetPlatform.android));
+      await t.tap(find.byType(PopupMenuButton<VoidCallback>));
+      await t.pumpAndSettle();
+      expect(find.text('Quên mạng này'), findsNothing); // Android không cho app quên mạng
+      expect(find.text('Xoá khỏi lịch sử'), findsOneWidget);
+      await t.tapAt(const Offset(5, 500));
+      await t.pumpAndSettle();
+      await t.pumpWidget(app(TargetPlatform.iOS));
+      await t.tap(find.byType(PopupMenuButton<VoidCallback>));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Quên mạng này'));
+      await t.pumpAndSettle();
+      expect(calls, isEmpty); // còn chờ xác nhận
+      await t.tap(find.text('Quên'));
+      await t.pumpAndSettle();
+      if (answer == 'settings') {
+        expect(calls, ['forget']);
+        await t.tap(find.text('Mở Cài đặt'));
+        await t.pumpAndSettle();
+      }
+      expect(calls, ['forget', if (answer == 'settings') 'openWifiSettings', if (answer != 'failed') 'delete']);
+      await t.pumpAndSettle(const Duration(seconds: 3));
+    });
+  }
+
+  for (final (dark, xiaomi) in [(true, true), (false, true), (true, false)]) {
+    testWidgets('bảng lỗi màu: dark=$dark xiaomi=$xiaomi', (t) async {
+      final m = t.binding.defaultBinaryMessenger;
+      final calls = <String>[];
+      t.platformDispatcher.platformBrightnessTestValue = dark ? Brightness.dark : Brightness.light;
+      addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
+      m.setMockMethodCallHandler(const MethodChannel('wifimaster/events'), (_) async => null);
+      m.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+        calls.add(c.method);
+        return switch (c.method) {
+          'status' => {'platform': 'android', 'ssid': null, 'permission': true, 'wifiOn': true, 'locationOn': true, 'monitor': true, 'xiaomi': xiaomi},
+          'list' => [],
+          'scan' => [{'ssid': 'Quan', 'security': 'OPEN', 'level': 4}],
+          'connect' => 'manual', // không tự vào được -> rơi sang bảng xác nhận của hệ thống
+          'connectSystem' => 'cancelled',
+          _ => null,
+        };
+      });
+      await t.pumpWidget(const App());
+      await t.pumpAndSettle();
+      await t.tap(find.text('Quanh đây'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Quan'));
+      await t.pumpAndSettle();
+      final warned = dark && xiaomi;
+      // Kết nối thẳng không có bảng hệ thống; bảng cảnh báo chỉ hiện khi phải nhờ hệ thống.
+      expect(find.byType(DarkPanelDialog), warned ? findsOneWidget : findsNothing);
+      expect(calls.contains('connect'), true);
+      expect(calls.contains('connectSystem'), !warned);
+      if (warned) {
+        await t.tap(find.text('Mở Cài đặt Wi-Fi'));
+        await t.pumpAndSettle();
+        expect(calls, contains('openWifiSettings'));
+        expect(calls, isNot(contains('connectSystem')));
+      }
+    });
+  }
+
+  test('khoảng cách', () {
+    // Hà Nội - TP.HCM theo đường chim bay khoảng 1.140 km.
+    final m = distanceMeters((lat: 21.0285, lng: 105.8542), (lat: 10.7769, lng: 106.7009));
+    expect(m, closeTo(1143000, 8000));
+    expect(distanceLabel(5, (meters: 900, foot: true)), 'Ngay tại đây');
+    expect(distanceLabel(347, null), 'Cách bạn 350 m (đường chim bay)');
+    expect(distanceLabel(347, (meters: 512, foot: true)), 'Đi bộ 510 m');
+    expect(distanceLabel(5000, (meters: 7230, foot: false)), 'Đi xe 7,2 km');
+    expect(distanceLabel(1143000, (meters: 1650400, foot: false)), 'Đi xe 1650 km');
+  });
+
+  test('quãng đường OSM: gộp yêu cầu, gần đi bộ xa đi xe, chỉ hỏi lại khi di chuyển', () async {
+    final urls = <Uri>[];
+    var fail = false;
+    final rt = Routes(gap: Duration.zero, client: MockClient((q) async {
+      urls.add(q.url);
+      if (fail) return http.Response('busy', 429);
+      final n = q.url.pathSegments.last.split(';').length;
+      return http.Response(jsonEncode({'distances': [[0, for (var i = 1; i < n; i++) i == 2 ? null : 4000]]}), 200);
+    }));
+    Wifi w(String s, double lat) => Wifi.from({'ssid': s, 'lat': lat, 'lng': 105.8, 'hasPassword': true});
+    const here = (lat: 21.0, lng: 105.8);
+    final gan = w('Gan', 21.005), xa = w('Xa', 21.03), khongDuong = w('Dao', 21.05);
+    final all = [gan, xa, khongDuong, Wifi.from({'ssid': 'Chua co vi tri'})];
+    await rt.update(here, all);
+    expect(urls.length, 2);
+    expect(urls[0].path, contains('/routed-foot/table/v1/driving/105.80000,21.00000;105.80000,21.00500'));
+    expect(urls[1].path, contains('/routed-car/'));
+    expect(urls.join(), isNot(contains('Gan'))); // không lộ tên mạng
+    expect(rt.of(gan), (meters: 4000.0, foot: true));
+    expect(rt.of(xa), (meters: 4000.0, foot: false));
+    expect(rt.of(khongDuong), isNull);
+    await rt.update((lat: 21.0003, lng: 105.8), all); // mới đi ~33 m
+    expect(urls.length, 2);
+    await rt.update(here, [...all, w('Moi', 21.04)]); // chỉ hỏi điểm mới
+    expect(urls.length, 3);
+    expect(urls.last.pathSegments.last.split(';').length, 2);
+    fail = true;
+    await rt.update((lat: 21.01, lng: 105.8), all); // lỗi: bỏ số cũ, quay về đường chim bay
+    expect(rt.of(gan), isNull);
+    final n = urls.length;
+    await rt.update((lat: 21.02, lng: 105.8), all); // đang chờ, không hỏi dồn
+    expect(urls.length, n);
+  });
+
+  test('quãng đường OSM: không ngắn hơn đường chim bay', () async {
+    final rt = Routes(gap: Duration.zero, client: MockClient((_) async => http.Response('{"distances":[[0,12]]}', 200)));
+    final w = Wifi.from({'ssid': 'A', 'lat': 21.005, 'lng': 105.8});
+    await rt.update((lat: 21.0, lng: 105.8), [w]);
+    expect(rt.of(w)!.meters, closeTo(556, 2));
+  });
+
+  test('style bản đồ: hợp lệ ở cả sáng và tối, đúng bảng màu', () {
+    final template = File('assets/map/style.json').readAsStringSync();
+    final colors = jsonDecode(File('assets/map/colors.json').readAsStringSync()) as Map<String, dynamic>;
+    expect((colors['light'] as Map).keys, (colors['dark'] as Map).keys);
+    for (final name in ['light', 'dark']) {
+      final s = buildStyle(template, colors[name]);
+      expect(s.contains('"@'), isFalse);
+      final style = jsonDecode(s) as Map;
+      final sources = (style['sources'] as Map).keys;
+      final ids = [for (final l in style['layers'] as List) l['id']];
+      expect(ids.toSet().length, ids.length);
+      for (final l in style['layers'] as List) {
+        if (l['type'] != 'background') expect(sources, contains(l['source']), reason: l['id']);
+      }
+      // Tuyến đường phải nằm trên ghim thường, dưới ghim đang chọn.
+      expect(ids.indexOf('route'), greaterThan(ids.indexOf('wifi-cluster')));
+      expect(ids.indexOf('selected'), greaterThan(ids.indexOf('route')));
+      expect(style['sources']['wifi']['cluster'], isTrue);
+    }
+    final light = colors['light'] as Map;
+    expect([for (final k in ['land', 'road', 'main', 'water', 'park', 'label', 'route', 'wifi']) light[k]],
+        ['#F5F6F8', '#FFFFFF', '#F2DDA5', '#B8DDF5', '#DDEEDB', '#687280', '#4285F4', '#008577']);
+  });
+
+  test('dữ liệu điểm cho bản đồ', () {
+    Wifi w(String s, double lat) => Wifi.from({'ssid': s, 'lat': lat, 'lng': 105.8, 'hasPassword': true});
+    final pts = [w('A', 21), w('B', 21.00001), w('C', 21.01)];
+    final g = wifiGeoJson(pts, 'B');
+    expect([for (final f in g['features'] as List) f['properties']['mine']], [0, 1, 0]);
+    expect((g['features'] as List).first['geometry']['coordinates'], [105.8, 21.0]); // kinh độ trước
+    expect(jsonEncode(g).contains('"A"'), isFalse); // không đưa tên mạng lên bản đồ
+  });
+
+  test('chạm cụm: sát nhau thì mở danh sách, còn lại phóng to', () {
+    expect(listInsteadOfZoom(3, 19), isTrue);
+    expect(listInsteadOfZoom(3, 14), isFalse);
+    expect(listInsteadOfZoom(200, 18), isFalse); // còn tách được thì phóng to tiếp
+    expect(listInsteadOfZoom(200, 21), isTrue); // trùng chỗ hẳn
+  });
+
+  test('thời gian viết gọn', () {
+    expect(durationShort(59 * 60), '59p');
+    expect(durationShort(73 * 60), '1h13p');
+    expect(durationShort(331 * 60), '5h31p');
+  });
+
+  testWidgets('bản đồ: không ghi tên mạng, chạm mới thấy', (t) async {
+    final map = FakeMap();
+    Wifi w(String s, double? lat, {bool pw = true}) => Wifi.from(
+        {'ssid': s, 'lat': lat, 'lng': lat == null ? null : 105.8, 'hasPassword': pw, 'security': 'WPA2', 'located': DateTime(2026, 12, 10, 9, 5).millisecondsSinceEpoch});
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: MapPage(
+      wifis: [w('Nha', 21), w('Nha 5G', 21.00001, pw: false), w('Chua co vi tri', null)],
+      current: null, here: (lat: 21, lng: 105.8), map: map.call,
+    ))));
+    await t.pumpAndSettle();
+    expect(find.text('Nha'), findsNothing);
+    expect(map.view.points.length, 2); // mạng chưa có vị trí không hiện, mạng có vị trí hiện cả khi chưa lưu mật khẩu
+    map.view.onSelect(map.view.points); // hai mạng sát nhau: hỏi chọn cái nào
+    await t.pumpAndSettle();
+    expect(find.text('2 Wi-Fi ở gần nhau, chọn một'), findsOneWidget);
+    expect(map.view.selected, isNull); // chưa chọn thì chưa tìm đường
+    await t.tap(find.text('Nha 5G'));
+    await t.pumpAndSettle();
+    expect(map.view.selected!.ssid, 'Nha 5G');
+    expect(find.text('Không tìm được đường'), findsOneWidget); // máy chủ giả trả lỗi
+    await t.tap(find.byTooltip('Chi tiết'));
+    await t.pumpAndSettle();
+    expect(find.text('Nha'), findsNothing);
+    expect(find.text('Nha 5G'), findsWidgets);
+    expect(find.textContaining('Cập nhật 09:05 10/12/2026'), findsNWidgets(2)); // thanh và thẻ chi tiết
+  });
+
+  testWidgets('lịch sử: chạm địa chỉ gọi mở bản đồ trong app', (t) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (_) async => null);
+    Wifi? navTo;
+    final w = Wifi.from({
+      'ssid': 'Nha', 'lat': 21.0, 'lng': 105.8, 'hasPassword': true, 'security': 'WPA2',
+      'located': DateTime(2026, 12, 10).millisecondsSinceEpoch,
+    });
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: HistoryPage(
+      wifis: [w], current: null, here: null, onRefresh: () async {}, onShowOnMap: (x) => navTo = x,
+    ))));
+    await t.pumpAndSettle();
+    await t.tap(find.byIcon(Icons.place)); // chạm địa chỉ
+    await t.pumpAndSettle();
+    expect(navTo?.ssid, 'Nha'); // gọi điều hướng trong app, không mở bản đồ ngoài
+  });
+
+  testWidgets('bản đồ: mở kèm điểm cần đến thì tự chỉ đường', (t) async {
+    final map = FakeMap();
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+      if (c.method == 'address') return '1 Tràng Tiền, Hà Nội';
+      return null;
+    });
+    routes = Routes(gap: Duration.zero, client: MockClient((q) async {
+      jsonDecode(q.url.queryParameters['json']!)['costing'] as String;
+      return http.Response(jsonEncode({'trip': {'summary': {'length': 0.9, 'time': 150}, 'legs': [{'shape': '_p~iF~ps|U_ulLnnqC'}]}}), 200);
+    }));
+    final w = Wifi.from({'ssid': 'Nha', 'lat': 21.003, 'lng': 105.8, 'hasPassword': true});
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: MapPage(
+      wifis: [w], current: null, here: (lat: 21.0, lng: 105.8), target: w, targetSeq: 1, map: map.call,
+    ))));
+    await t.pumpAndSettle();
+    expect(map.view.selected!.ssid, 'Nha'); // tự chọn điểm từ Lịch sử
+    expect(map.view.route!.length, 2); // và đã vẽ tuyến chỉ đường
+  });
+
+  testWidgets('bản đồ: chạm vào điểm mới vẽ đường, chọn được cách đi', (t) async {
+    final map = FakeMap();
+    final modes = <String>[];
+    final saved = <Object?>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+      if (c.method == 'set') saved.add(c.arguments);
+      if (c.method == 'address') return '1 Tràng Tiền, Hà Nội';
+      if (c.method == 'password') return 'mat;khau';
+      return null;
+    });
+    routes = Routes(gap: Duration.zero, client: MockClient((q) async {
+      final mode = jsonDecode(q.url.queryParameters['json']!)['costing'] as String;
+      modes.add(mode);
+      if (mode == 'auto') return http.Response('{"error_code":442}', 400); // ô tô không vào được
+      final (km, sec) = mode == 'pedestrian' ? (0.64, 470) : (0.9, 150);
+      return http.Response(jsonEncode({'trip': {'summary': {'length': km, 'time': sec}, 'legs': [{'shape': '_p~iF~ps|U_ulLnnqC'}]}}), 200);
+    }));
+    final w = Wifi.from({'ssid': 'Nha', 'lat': 21.003, 'lng': 105.8, 'hasPassword': true});
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: MapPage(wifis: [w], current: null, here: (lat: 21.0, lng: 105.8), map: map.call))));
+    await t.pumpAndSettle();
+    expect(modes, isEmpty);
+    expect(map.view.route, isNull);
+    map.view.onSelect([w]);
+    await t.pumpAndSettle();
+    expect(modes, ['motor_scooter', 'pedestrian', 'auto']); // mặc định xe máy
+    expect(map.view.route!.length, 2);
+    expect(map.view.selected!.ssid, 'Nha');
+    expect(map.fits, isNotEmpty);
+    expect(find.text('3p · 900 m'), findsOneWidget);
+    expect(find.text('8p'), findsOneWidget);
+    expect(find.text('Nha'), findsOneWidget);
+    expect(find.text('1 Tràng Tiền, Hà Nội'), findsOneWidget); // lịch sử chưa có địa chỉ thì tra
+    await t.tap(find.byTooltip('Mã QR chia sẻ'));
+    await t.pumpAndSettle();
+    expect(find.byType(QrView), findsOneWidget);
+    expect(t.widget<QrView>(find.byType(QrView)).data, r'WIFI:T:WPA;S:Nha;P:mat\;khau;;');
+    expect(find.text('Mật khẩu: mat;khau'), findsOneWidget); // mật khẩu hiện trên mã QR
+    await t.tapAt(const Offset(10, 10));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Thu gọn'));
+    await t.pumpAndSettle();
+    expect(find.text('Nha'), findsNothing); // thu gọn thì chỉ một hàng
+    await t.tap(find.byTooltip('Mở rộng'));
+    await t.pumpAndSettle();
+    expect(find.text('Nha'), findsOneWidget);
+    expect(find.text('—'), findsOneWidget); // ô tô không có đường
+    await t.tap(find.byTooltip('Đi bộ'));
+    await t.pumpAndSettle();
+    expect(find.text('8p · 640 m'), findsOneWidget);
+    expect(saved, [{'key': 'travelMode', 'value': 'foot'}]);
+    expect(modes.length, 3); // đổi qua lại không hỏi lại máy chủ
+    await t.tap(find.byTooltip('Ô tô'));
+    await t.pumpAndSettle();
+    expect(find.text('Không tìm được đường'), findsOneWidget);
+    expect(map.view.route, isNull);
+    await t.tap(find.byTooltip('Đóng'));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Xe máy'), findsNothing);
+    await t.pump(const Duration(seconds: 6)); // ghi nguồn tự ẩn
+    await t.pumpAndSettle();
+    expect(t.widget<AnimatedOpacity>(find.ancestor(of: find.textContaining('OpenStreetMap'), matching: find.byType(AnimatedOpacity))).opacity, 0);
+  });
+
+  test('giải mã polyline6', () {
+    // Ví dụ chuẩn của Google (độ chính xác 5), đọc theo độ chính xác 6 nên nhỏ đi 10 lần.
+    final p = decodePolyline6('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
+    expect(p, [(lat: 3.85, lng: -12.02), (lat: 4.07, lng: -12.095), (lat: 4.3252, lng: -12.6453)]);
+  });
+
+  test('địa chỉ: tra khi địa chỉ đã lưu quá chung', () async {
+    var asked = 0;
+    final p = Places(gap: Duration.zero, client: MockClient((_) async {
+      asked++;
+      return http.Response.bytes(utf8.encode(jsonEncode({'address': {'amenity': 'Chùa', 'house_number': '22', 'road': 'Phố Cát Linh', 'suburb': 'Ô Chợ Dừa', 'city': 'Hà Nội'}})), 200);
+    }));
+    Wifi w(String? a) => Wifi.from({'ssid': 'A', 'lat': 21.0, 'lng': 105.8, 'address': a});
+    expect(p.of(w('12 Phố X, P. Y, Q. Z, Hà Nội')), '12 Phố X, P. Y, Q. Z, Hà Nội');
+    expect(p.of(w('Ha Noi, Viet Nam')), 'Ha Noi, Viet Nam');
+    await p.find(w(null));
+    await p.find(w(null));
+    expect(asked, 1);
+    expect(p.of(w('Ha Noi, Viet Nam')), 'Gần 22 Phố Cát Linh, Ô Chợ Dừa, Hà Nội');
+  });
+
+  test('mã QR Wi-Fi', () {
+    expect(wifiQr('Quán: A', 'WPA3', r'a"b\c'), r'WIFI:T:WPA;S:Quán\: A;P:a\"b\\c;;');
+    expect(wifiQr('Mở', 'OPEN', null), 'WIFI:T:nopass;S:Mở;;');
+    Wifi w(String sec, bool pw) => Wifi.from({'ssid': 'A', 'security': sec, 'hasPassword': pw});
+    expect([w('WPA2', true).shareable, w('', true).shareable, w('OPEN', false).shareable], everyElement(isTrue));
+    expect([w('WPA2', false).shareable, w('EAP', true).shareable], everyElement(isFalse));
+  });
+
+  test('kiểm tra mật khẩu', () {
+    expect(passwordError('WPA2', '1234567'), isNotNull);
+    expect(passwordError('WPA2', '12345678'), isNull);
+    expect(passwordError('OPEN', ''), isNull);
+  });
+
+  test('mọi câu đều có bản dịch', () {
+    final used = <String>{};
+    for (final f in Directory('lib').listSync().whereType<File>()) {
+      if (f.path.endsWith('l10n.dart')) continue;
+      for (final m in RegExp(r"tr\(\s*'([^']+)'").allMatches(f.readAsStringSync())) {
+        used.add(m[1]!.replaceAll(r'\n', '\n'));
+      }
+    }
+    expect(used.length, greaterThan(60));
+    expect(used.where((s) => !translations.containsKey(s)), isEmpty);
+    for (final e in translations.entries) {
+      for (final t in [e.value.$1, e.value.$2]) {
+        expect('{0}'.allMatches(t).length, '{0}'.allMatches(e.key).length, reason: e.key);
+      }
+    }
+    // Không sót chuỗi tiếng Việt chưa bọc tr().
+    final vi = RegExp(r"(?<!tr\()'[^'\n]*[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ][^'\n]*'");
+    for (final f in Directory('lib').listSync().whereType<File>()) {
+      if (f.path.endsWith('l10n.dart')) continue;
+      for (final line in f.readAsLinesSync().where((l) => !l.trim().startsWith('//'))) {
+        expect(vi.hasMatch(line), isFalse, reason: '${f.path}: $line');
+      }
+    }
+  });
+
+  test('quét thông minh: đang kết nối, đã biết, rồi theo tín hiệu', () {
+    Nearby n(String s, int l) => Nearby.from({'ssid': s, 'security': 'WPA2', 'level': l});
+    final out = rankNearby(
+      [n('Xa', 4), n('Biet', 1), n('Gan', 2), n('DangDung', 0)],
+      current: 'DangDung',
+      known: {'Biet'},
+    );
+    expect([for (final x in out) x.ssid], ['DangDung', 'Biet', 'Xa', 'Gan']);
+  });
+
+  testWidgets('quanh đây: mạng đã biết lên đầu, nút quét thông minh', (t) async {
+    final m = t.binding.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(const MethodChannel('wifimaster/events'), (_) async => null);
+    m.setMockMethodCallHandler(const MethodChannel('wifimaster/test'), (_) async => null);
+    m.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async => switch (c.method) {
+      'status' => {'platform': 'android', 'ssid': 'Nha', 'permission': true, 'wifiOn': true, 'locationOn': true, 'monitor': true},
+      'list' => [
+        {'ssid': 'Nha', 'security': 'WPA2', 'hasPassword': true},
+        {'ssid': 'Biet', 'security': 'WPA2', 'hasPassword': true},
+        {'ssid': 'La', 'security': 'WPA2', 'hasPassword': false},
+      ],
+      'scan' => [
+        {'ssid': 'Quan', 'security': 'OPEN', 'level': 4},
+        {'ssid': 'La', 'security': 'WPA2', 'level': 3},
+        {'ssid': 'Nha', 'security': 'WPA2', 'level': 1},
+        {'ssid': 'Biet', 'security': 'WPA2', 'level': 2},
+      ],
+      'testPasswords' => [
+        {'ssid': 'La', 'password': 'matkhau123', 'status': 'matched'},
+      ],
+      _ => null,
+    });
+    await t.pumpWidget(const App());
+    await t.pumpAndSettle();
+    await t.tap(find.text('Quanh đây'));
+    await t.pumpAndSettle();
+    expect(find.text('2 mạng đã biết'), findsOneWidget);
+    double y(String s) => t.getTopLeft(find.text(s)).dy;
+    expect(y('Nha'), lessThan(y('Biet'))); // đang kết nối lên đầu
+    expect(y('Biet'), lessThan(y('Quan'))); // đã biết trước mạng lạ
+    expect(y('Quan'), lessThan(y('La'))); // tín hiệu mạnh trước
+    await t.tap(find.text('Quét thông minh'));
+    await t.pumpAndSettle();
+    expect(find.text('Đã biết 2 mạng, xếp lên đầu theo tín hiệu'), findsOneWidget);
+    // Smart scan bao gồm luôn dò mật khẩu: hộp thoại kết quả hiện lên.
+    expect(find.text('Mật khẩu đúng'), findsOneWidget);
+    expect(find.text('matkhau123'), findsOneWidget);
+    await t.tap(find.text('Đóng'));
+    await t.pumpAndSettle();
+    await t.pumpAndSettle(const Duration(seconds: 3));
+  });
+
+  testWidgets('quanh đây: không hiện nút lưu mật khẩu nhanh', (t) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster/events'), (_) async => null);
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async => switch (c.method) {
+      'status' => {'platform': 'android', 'ssid': null, 'permission': true, 'wifiOn': true, 'locationOn': true, 'monitor': true},
+      'list' => [],
+      'scan' => [{'ssid': 'Nha', 'security': 'WPA2', 'level': 3}],
+      _ => null,
+    });
+    await t.pumpWidget(const App());
+    await t.pumpAndSettle();
+    await t.tap(find.text('Quanh đây'));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Lưu mật khẩu'), findsNothing);
+  });
+
+  testWidgets('quanh đây: chạm mạng đang kết nối hiện mã QR chia sẻ', (t) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster/events'), (_) async => null);
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async => switch (c.method) {
+      'status' => {'platform': 'android', 'ssid': 'Nha', 'permission': true, 'wifiOn': true, 'locationOn': true, 'monitor': true},
+      'list' => [{'ssid': 'Nha', 'security': 'WPA2', 'hasPassword': true}],
+      'scan' => [{'ssid': 'Nha', 'security': 'WPA2', 'level': 4}],
+      'password' => 'matkhau123',
+      _ => null,
+    });
+    await t.pumpWidget(const App());
+    await t.pumpAndSettle();
+    await t.tap(find.text('Quanh đây'));
+    await t.pumpAndSettle();
+    expect(find.byIcon(Icons.qr_code_rounded), findsOneWidget);
+    await t.tap(find.text('Nha'));
+    await t.pumpAndSettle();
+    expect(find.byType(QrView), findsOneWidget);
+    expect(t.widget<QrView>(find.byType(QrView)).data, 'WIFI:T:WPA;S:Nha;P:matkhau123;;');
+  });
+
+  testWidgets('quanh đây: có mật khẩu dùng ngay; máy đã lưu thì hỏi mật khẩu rồi nối thẳng', (t) async {
+    final calls = <MethodCall>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster/events'), (_) async => null);
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+      calls.add(c);
+      return switch (c.method) {
+        'status' => {'platform': 'android', 'ssid': null, 'permission': true, 'wifiOn': true, 'locationOn': true, 'monitor': true},
+        'list' => [
+          {'ssid': 'CoPass', 'security': 'WPA2', 'hasPassword': true},
+          {'ssid': 'MayLuu', 'security': 'WPA2', 'hasPassword': false},
+        ],
+        'scan' => [
+          {'ssid': 'CoPass', 'security': 'WPA2', 'level': 4},
+          {'ssid': 'MayLuu', 'security': 'WPA2', 'level': 3},
+        ],
+        'password' => 'matkhau123',
+        'connect' => 'ok',
+        _ => null,
+      };
+    });
+    await t.pumpWidget(const App());
+    await t.pumpAndSettle();
+    await t.tap(find.text('Quanh đây'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('CoPass'));
+    await t.pumpAndSettle();
+    expect(find.byType(PasswordDialog), findsNothing);
+    final conn = calls.lastWhere((c) => c.method == 'connect');
+    expect(conn.arguments, {'ssid': 'CoPass', 'security': 'WPA2', 'password': 'matkhau123'});
+    await t.pumpAndSettle(const Duration(seconds: 3));
+    await t.tap(find.text('MayLuu'));
+    await t.pumpAndSettle();
+    // Máy đã lưu nhưng app chưa có mật khẩu: giờ hỏi mật khẩu rồi nối thẳng, không đẩy sang Cài đặt.
+    expect(find.byType(PasswordDialog), findsOneWidget);
+    expect(calls.map((c) => c.method), isNot(contains('openWifiSettings')));
+    await t.enterText(find.byType(TextField).last, 'matkhauMayLuu');
+    await t.tap(find.widgetWithText(FilledButton, 'Kết nối'));
+    await t.pumpAndSettle();
+    final conn2 = calls.lastWhere((c) => c.method == 'connect');
+    expect(conn2.arguments, {'ssid': 'MayLuu', 'security': 'WPA2', 'password': 'matkhauMayLuu'});
+    await t.pumpAndSettle(const Duration(seconds: 3));
+  });
+
+  testWidgets('sổ mật khẩu: chỉ hiện mạng có mật khẩu, thêm chuỗi mật khẩu không cần tên mạng', (t) async {
+    final calls = <MethodCall>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+      calls.add(c);
+      return switch (c.method) {
+        'list' => [
+          {'ssid': 'Nha', 'security': 'WPA2', 'hasPassword': true},
+          {'ssid': 'Quan', 'security': 'OPEN', 'hasPassword': false},
+        ],
+        'password' => 'matkhau123',
+        _ => null,
+      };
+    });
+    await t.pumpWidget(const MaterialApp(home: PasswordsPage()));
+    await t.pumpAndSettle();
+    expect(find.text('Nha'), findsOneWidget);
+    expect(find.text('Quan'), findsNothing);
+    expect(find.byIcon(Icons.bookmark_add_outlined), findsNothing);
+    await t.tap(find.text('Thêm mật khẩu'));
+    await t.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget); // chỉ nhập mật khẩu, không hỏi SSID
+    await t.enterText(find.byType(TextField), 'matkhau456');
+    await t.tap(find.text('Lưu'));
+    await t.pumpAndSettle();
+    final save = calls.lastWhere((c) => c.method == 'set');
+    expect(save.arguments, {'key': 'passwordBook', 'value': '["matkhau456"]'});
+    expect(find.text('matkhau456'), findsOneWidget);
+    await t.pumpAndSettle(const Duration(seconds: 3));
+  });
+
+  testWidgets('sổ mật khẩu: danh sách mật khẩu thông dụng và chép nhanh', (t) async {
+    for (final p in commonPasswords) {
+      expect(passwordError('WPA2', p), isNull, reason: p);
+    }
+    expect(commonPasswords, contains('12344321'));
+    String? clip;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+      return c.method == 'list' ? [] : null;
+    });
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+      if (c.method == 'Clipboard.setData') clip = (c.arguments as Map)['text'];
+      return null;
+    });
+    await t.pumpWidget(const MaterialApp(home: PasswordsPage()));
+    await t.pumpAndSettle();
+    expect(find.text('Mật khẩu thông dụng'), findsOneWidget);
+    expect(find.text(commonPasswords.first), findsOneWidget);
+    expect(find.byTooltip('Lưu cho mạng'), findsNothing);
+    await t.tap(find.text(commonPasswords.first));
+    await t.pump();
+    expect(clip, commonPasswords.first);
+    await t.pumpAndSettle(const Duration(seconds: 3));
+  });
+
+  testWidgets('thử mật khẩu: hiện kết quả đúng và sai', (t) async {
+    final m = t.binding.defaultBinaryMessenger;
+    m.setMockMethodCallHandler(const MethodChannel('wifimaster/test'), (_) async => null);
+    m.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async => switch (c.method) {
+      'testPasswords' => [
+        {'ssid': 'Nha', 'password': 'matkhau123', 'status': 'matched'},
+        {'ssid': 'Quan', 'password': 'saibet', 'status': 'wrong'},
+      ],
+      _ => null,
+    });
+    final status = Status.from(
+      {'platform': 'android', 'ssid': null, 'permission': true, 'wifiOn': true, 'locationOn': true, 'monitor': true},
+    );
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: NearbyPage(status: status, wifis: const [], active: true))));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Thử mật khẩu trong sổ'));
+    await t.pumpAndSettle();
+    expect(find.text('Mật khẩu đúng'), findsOneWidget);
+    expect(find.text('Nha'), findsOneWidget);
+    expect(find.text('matkhau123'), findsOneWidget);
+    expect(find.text('1 mạng thử nhưng sai mật khẩu'), findsOneWidget);
+    await t.tap(find.text('Đóng'));
+    await t.pumpAndSettle();
+    expect(find.text('Tìm thấy 1 mật khẩu đúng'), findsOneWidget);
+    await t.pumpAndSettle(const Duration(seconds: 3));
+  });
+
+  for (final (code, title, history) in [('en', 'Settings', 'History'), ('ko', '설정', '기록')]) {
+    testWidgets('đổi ngôn ngữ sang $code', (t) async {
+      final m = t.binding.defaultBinaryMessenger;
+      final sets = <Object?>[];
+      m.setMockMethodCallHandler(const MethodChannel('wifimaster/events'), (_) async => null);
+      m.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+        if (c.method == 'set') sets.add(c.arguments);
+        return switch (c.method) {
+          'status' => {'platform': 'android', 'permission': true, 'wifiOn': true, 'locationOn': true, 'monitor': true, 'notify': true, 'autoSwitch': true, 'scanAlways': false},
+          'list' => [],
+          _ => null,
+        };
+      });
+      await t.pumpWidget(const App());
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Cài đặt'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(languages[code]!));
+      await t.pumpAndSettle();
+      expect(sets.single, {'key': 'language', 'value': code});
+      expect(find.text(title), findsOneWidget);
+      await t.tap(find.byType(BackButton));
+      await t.pumpAndSettle();
+      expect(find.text(history), findsOneWidget);
+    });
+  }
+}

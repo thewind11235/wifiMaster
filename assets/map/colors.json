@@ -1,0 +1,42 @@
+{
+  "light": {
+    "land": "#F5F6F8",
+    "road": "#FFFFFF",
+    "casing": "#E1E5EA",
+    "main": "#F2DDA5",
+    "mainCasing": "#E5CB86",
+    "water": "#B8DDF5",
+    "park": "#DDEEDB",
+    "building": "#EBEDF1",
+    "boundary": "#C5CBD3",
+    "label": "#687280",
+    "cityLabel": "#3F4854",
+    "waterLabel": "#5C8FB3",
+    "halo": "#FFFFFF",
+    "route": "#4285F4",
+    "routeCasing": "#FFFFFF",
+    "wifi": "#008577",
+    "wifiMine": "#FFB020",
+    "wifiSelected": "#E8453C"
+  },
+  "dark": {
+    "land": "#1C2027",
+    "road": "#323945",
+    "casing": "#262C35",
+    "main": "#5C5138",
+    "mainCasing": "#3A3527",
+    "water": "#17344C",
+    "park": "#20322A",
+    "building": "#252A33",
+    "boundary": "#465060",
+    "label": "#9AA5B4",
+    "cityLabel": "#D5DBE3",
+    "waterLabel": "#6FA3C9",
+    "halo": "#1C2027",
+    "route": "#5B9BFF",
+    "routeCasing": "#FFFFFF",
+    "wifi": "#14A08F",
+    "wifiMine": "#FFB020",
+    "wifiSelected": "#FF6157"
+  }
+}

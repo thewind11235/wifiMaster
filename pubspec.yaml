@@ -1,0 +1,29 @@
+name: wifi_master
+description: "Lịch sử Wi-Fi: tên, mật khẩu, vị trí."
+publish_to: 'none'
+version: 1.0.1+2
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.6.0
+  maplibre_gl: ^0.28.1
+  qr: ^3.0.2
+  google_sign_in: ^7.2.0
+  flutter_secure_storage: ^9.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
+    - assets/map/

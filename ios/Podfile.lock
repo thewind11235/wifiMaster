@@ -1,0 +1,29 @@
+PODS:
+  - Flutter (1.0.0)
+  - MapLibre (7.0.0)
+  - maplibre_gl (0.27.0):
+    - Flutter
+    - MapLibre (= 7.0.0)
+
+DEPENDENCIES:
+  - Flutter (from `Flutter`)
+  - maplibre_gl (from `.symlinks/plugins/maplibre_gl/ios`)
+
+SPEC REPOS:
+  trunk:
+    - MapLibre
+
+EXTERNAL SOURCES:
+  Flutter:
+    :path: Flutter
+  maplibre_gl:
+    :path: ".symlinks/plugins/maplibre_gl/ios"
+
+SPEC CHECKSUMS:
+  Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
+  MapLibre: 830d965872d6183b677a3668d26fda9cbbb188c6
+  maplibre_gl: e1c17c8044c9a67f10f0bce01ba457dc0bae870a
+
+PODFILE CHECKSUM: 05feb34a54d1cb7daf735c3bbc191fc80d57e480
+
+COCOAPODS: 1.17.0

@@ -1,0 +1,456 @@
+{
+  ".claude/settings.json": {
+    "mtime": 1796871130.8288188,
+    "seen": 1796871131.748833,
+    "ast_hash": "ea3729a4b5c901d7776c5ef882778796",
+    "semantic_hash": "ea3729a4b5c901d7776c5ef882778796",
+    "ast_empty": true
+  },
+  "analysis_options.yaml": {
+    "mtime": 1796870380.495261,
+    "seen": 1796871131.748835,
+    "ast_hash": "be4b078e1022d3a457690c54dd76aa16",
+    "semantic_hash": "be4b078e1022d3a457690c54dd76aa16",
+    "ast_empty": true
+  },
+  "android/app/build.gradle.kts": {
+    "mtime": 1796933178.8868008,
+    "seen": 1796933253.918447,
+    "ast_hash": "959b6e8c3ed005f27fd44ec0326b6e19",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/MainActivity.kt": {
+    "mtime": 1796933092.6409848,
+    "seen": 1796933253.9184482,
+    "ast_hash": "31514d0d77bd28c0cea347a719503c66",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/MonitorService.kt": {
+    "mtime": 1796871982.3297176,
+    "seen": 1796872326.282764,
+    "ast_hash": "2f00175bee1d2fd28cda9184582a69f5",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/ShellImport.kt": {
+    "mtime": 1796933184.7429967,
+    "seen": 1796933253.9184508,
+    "ast_hash": "6aa4febc7716d487b6b7bcf44cf47d23",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/WifiMonitor.kt": {
+    "mtime": 1796886620.049707,
+    "seen": 1796886687.611377,
+    "ast_hash": "da909ab4a4a1371f43d9c6f696b080bf",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/WifiStore.kt": {
+    "mtime": 1796897115.0,
+    "seen": 1796898386.1958778,
+    "ast_hash": "240a5436ba436f4dc21abdb7e2bc3a92",
+    "semantic_hash": ""
+  },
+  "android/build.gradle.kts": {
+    "mtime": 1796870380.4922094,
+    "seen": 1796871131.748988,
+    "ast_hash": "f11f360aed44d4f6871b398346af14f0",
+    "semantic_hash": "f11f360aed44d4f6871b398346af14f0"
+  },
+  "android/settings.gradle.kts": {
+    "mtime": 1796870380.4912794,
+    "seen": 1796871131.749003,
+    "ast_hash": "4440672748462857e9bdbbf5fd06fe1a",
+    "semantic_hash": "4440672748462857e9bdbbf5fd06fe1a"
+  },
+  "ios/Runner/AppDelegate.swift": {
+    "mtime": 1796887601.283578,
+    "seen": 1796887692.334673,
+    "ast_hash": "2caf3010dfab9941b65f420fa3af9118",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json": {
+    "mtime": 1786547353.6103647,
+    "seen": 1796871131.749036,
+    "ast_hash": "c3cdf9688b604d14f2e76a8287e16167",
+    "semantic_hash": "c3cdf9688b604d14f2e76a8287e16167",
+    "ast_empty": true
+  },
+  "ios/Runner/Assets.xcassets/LaunchImage.imageset/Contents.json": {
+    "mtime": 1786547353.6109717,
+    "seen": 1796871131.749037,
+    "ast_hash": "770f4f65e02ca2fc57f46f4f4148d15d",
+    "semantic_hash": "770f4f65e02ca2fc57f46f4f4148d15d",
+    "ast_empty": true
+  },
+  "ios/Runner/Runner-Bridging-Header.h": {
+    "mtime": 1786547353.6113472,
+    "seen": 1796871131.749037,
+    "ast_hash": "e07862ac930ed4d8479185d52c6cc66d",
+    "semantic_hash": "e07862ac930ed4d8479185d52c6cc66d"
+  },
+  "ios/Runner/SceneDelegate.swift": {
+    "mtime": 1786547353.6113942,
+    "seen": 1796871131.749053,
+    "ast_hash": "748d701e783e68faf618c00464257a19",
+    "semantic_hash": "748d701e783e68faf618c00464257a19"
+  },
+  "ios/RunnerTests/RunnerTests.swift": {
+    "mtime": 1796870380.4681356,
+    "seen": 1796871131.749069,
+    "ast_hash": "a225a382d14d7b16b6f602a5c1d49331",
+    "semantic_hash": "a225a382d14d7b16b6f602a5c1d49331"
+  },
+  "lib/history_page.dart": {
+    "mtime": 1796933801.0290532,
+    "seen": 1796933875.966581,
+    "ast_hash": "b2e6291c98107cc49cfcd2db990ae1f6",
+    "semantic_hash": ""
+  },
+  "lib/main.dart": {
+    "mtime": 1796963329.0064871,
+    "seen": 1796963419.043817,
+    "ast_hash": "0469391ee30beb9d130f00b3418e1bee",
+    "semantic_hash": ""
+  },
+  "lib/nearby_page.dart": {
+    "mtime": 1796916584.2314575,
+    "seen": 1796916668.545737,
+    "ast_hash": "21637f537f058db6a90e41fccbd1d77e",
+    "semantic_hash": ""
+  },
+  "lib/wifi.dart": {
+    "mtime": 1796931283.059753,
+    "seen": 1796931431.610528,
+    "ast_hash": "2210b0aceffa3de0b22a8f4ee746e726",
+    "semantic_hash": ""
+  },
+  "pubspec.yaml": {
+    "mtime": 1796963294.538683,
+    "seen": 1796963419.043825,
+    "ast_hash": "50863d151559526271143d2bce4f4040",
+    "semantic_hash": ""
+  },
+  "test/app_test.dart": {
+    "mtime": 1796933835.7203615,
+    "seen": 1796933875.966591,
+    "ast_hash": "876deb2fceebdceaa0139a539185d886",
+    "semantic_hash": ""
+  },
+  "tool/import_saved_wifi.sh": {
+    "mtime": 1796870505.941252,
+    "seen": 1796871131.749172,
+    "ast_hash": "0e9eeda61441dc63bb32d00662518d9c",
+    "semantic_hash": "0e9eeda61441dc63bb32d00662518d9c"
+  },
+  "tool/make_logo.swift": {
+    "mtime": 1796870404.8761268,
+    "seen": 1796871131.749186,
+    "ast_hash": "c95254abab630775486eb6551de08f79",
+    "semantic_hash": "c95254abab630775486eb6551de08f79"
+  },
+  "CLAUDE.md": {
+    "mtime": 1796871130.8285832,
+    "seen": 1796871188.1072588,
+    "ast_hash": "67d88e9d0760c3ba54c75dfd9551c1c5",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1796870380.4940033,
+    "seen": 1796871188.1072588,
+    "ast_hash": "1280d5c571bc549009b6ca906f15b505",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md": {
+    "mtime": 1786547353.6111164,
+    "seen": 1796871188.10726,
+    "ast_hash": "e175e436acacf76c814d83532d0b662c",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/res/mipmap-hdpi/ic_launcher.png": {
+    "mtime": 1796870408.3941834,
+    "seen": 1796871188.107261,
+    "ast_hash": "660f89ddf6bbfe650f861cd3db44cdcd",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/res/mipmap-mdpi/ic_launcher.png": {
+    "mtime": 1796870408.39384,
+    "seen": 1796871188.107261,
+    "ast_hash": "015c7ce43357c4de595575ddb35d187b",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png": {
+    "mtime": 1796870408.3946118,
+    "seen": 1796871188.107262,
+    "ast_hash": "7640d00ac4171ea39ae965331fb465fc",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png": {
+    "mtime": 1796870408.3953505,
+    "seen": 1796871188.107262,
+    "ast_hash": "7f59329f928ada2f4d05a488da7ab825",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": {
+    "mtime": 1796870408.3964942,
+    "seen": 1796871188.107262,
+    "ast_hash": "57aa4140846746ae3fe5ad8575f3423d",
+    "semantic_hash": ""
+  },
+  "assets/logo.png": {
+    "mtime": 1796870408.347991,
+    "seen": 1796871188.107263,
+    "ast_hash": "ce425dfe8f18e461057236fb927e4813",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png": {
+    "mtime": 1796870408.3871624,
+    "seen": 1796871188.107263,
+    "ast_hash": "e653227fcda0fde9c42a91f23f1c9711",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@1x.png": {
+    "mtime": 1796870408.3506074,
+    "seen": 1796871188.107264,
+    "ast_hash": "6f71f3534cc782c129204819fe7d2fd5",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@2x.png": {
+    "mtime": 1796870408.389193,
+    "seen": 1796871188.107265,
+    "ast_hash": "e2d6fed394fab947863ccd0e12b148e1",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-20x20@3x.png": {
+    "mtime": 1796870408.3889606,
+    "seen": 1796871188.107265,
+    "ast_hash": "cee9e54318c5a55e980f0a244dbd66ba",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@1x.png": {
+    "mtime": 1796870408.3501914,
+    "seen": 1796871188.107266,
+    "ast_hash": "90e6190e513a67212bfcb2b326271275",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@2x.png": {
+    "mtime": 1796870408.3935442,
+    "seen": 1796871188.107266,
+    "ast_hash": "14f050d5cfb077bc51c3464bba8e8e2b",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-29x29@3x.png": {
+    "mtime": 1796870408.389636,
+    "seen": 1796871188.1072671,
+    "ast_hash": "d38420a29516fe2433c9d208474ff89e",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@1x.png": {
+    "mtime": 1796870408.3504438,
+    "seen": 1796871188.1072671,
+    "ast_hash": "e2d6fed394fab947863ccd0e12b148e1",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@2x.png": {
+    "mtime": 1796870408.3900902,
+    "seen": 1796871188.107268,
+    "ast_hash": "3b3e1df54393302cc98aa199fdb86101",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-40x40@3x.png": {
+    "mtime": 1796870408.3932395,
+    "seen": 1796871188.107268,
+    "ast_hash": "91044f798e9697ecbaf4bff5451f4974",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@2x.png": {
+    "mtime": 1796870408.3921967,
+    "seen": 1796871188.107269,
+    "ast_hash": "91044f798e9697ecbaf4bff5451f4974",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@3x.png": {
+    "mtime": 1796870408.3914573,
+    "seen": 1796871188.10727,
+    "ast_hash": "2112327f2d9507c7960acc6e533c09b5",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@1x.png": {
+    "mtime": 1796870408.392602,
+    "seen": 1796871188.10727,
+    "ast_hash": "4d58350fbab36466420616792240ddec",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-76x76@2x.png": {
+    "mtime": 1796870408.3498905,
+    "seen": 1796871188.107271,
+    "ast_hash": "580fa85ae08ddd4c1eace292d997d310",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-83.5x83.5@2x.png": {
+    "mtime": 1796870408.3886156,
+    "seen": 1796871188.107271,
+    "ast_hash": "9fc4f35abe548bb19504d08da4f157cd",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage.png": {
+    "mtime": 1779329197.153185,
+    "seen": 1796871188.107272,
+    "ast_hash": "978c1bee49d7ad5fc1a4d81099b13e18",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@2x.png": {
+    "mtime": 1779329197.1521318,
+    "seen": 1796871188.107272,
+    "ast_hash": "978c1bee49d7ad5fc1a4d81099b13e18",
+    "semantic_hash": ""
+  },
+  "ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage@3x.png": {
+    "mtime": 1779329197.1513336,
+    "seen": 1796871188.1072729,
+    "ast_hash": "978c1bee49d7ad5fc1a4d81099b13e18",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/SmartLogic.kt": {
+    "mtime": 1796885686.3713923,
+    "seen": 1796885720.006242,
+    "ast_hash": "a57c3409370a950b13ccd40a85f72760",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/SmartWifi.kt": {
+    "mtime": 1796885686.3708246,
+    "seen": 1796885720.006242,
+    "ast_hash": "b36b792b0f0f606803547cf1543cceb8",
+    "semantic_hash": ""
+  },
+  "android/app/src/test/kotlin/com/wifimaster/wifi_master/AdvisorTest.kt": {
+    "mtime": 1796885686.3716886,
+    "seen": 1796885720.0062442,
+    "ast_hash": "5cbc967fca4eb42590e02803babbd831",
+    "semantic_hash": ""
+  },
+  "lib/l10n.dart": {
+    "mtime": 1796963340.306656,
+    "seen": 1796963419.0438159,
+    "ast_hash": "4a13ca58f9d85a2947513577daac9592",
+    "semantic_hash": ""
+  },
+  "lib/map_page.dart": {
+    "mtime": 1796922247.415796,
+    "seen": 1796922357.274805,
+    "ast_hash": "144b37812bd303fb03ef097533b34c39",
+    "semantic_hash": ""
+  },
+  "lib/settings_page.dart": {
+    "mtime": 1796963328.9773185,
+    "seen": 1796963419.043822,
+    "ast_hash": "5ecee4eae10af793dce00b5b14ff53fd",
+    "semantic_hash": ""
+  },
+  "tool/fake_wifi.dart": {
+    "mtime": 1796873898.843013,
+    "seen": 1796874024.2662091,
+    "ast_hash": "18ced7607cd3bda2ae82e6c7a20be304",
+    "semantic_hash": ""
+  },
+  "tool/map_demo.dart": {
+    "mtime": 1796884710.171258,
+    "seen": 1796884923.596181,
+    "ast_hash": "3a529e0f56bcb318a59bf7adf6f0e0d7",
+    "semantic_hash": ""
+  },
+  "lib/routes.dart": {
+    "mtime": 1796874938.8775785,
+    "seen": 1796875001.090304,
+    "ast_hash": "36afaf11f9301a914193da2be2e74ee5",
+    "semantic_hash": ""
+  },
+  "assets/map/colors.json": {
+    "mtime": 1796878892.1044295,
+    "seen": 1796878999.53332,
+    "ast_hash": "58dae45961e9d04733993727d2694f34",
+    "semantic_hash": ""
+  },
+  "assets/map/style.json": {
+    "mtime": 1796878892.1042929,
+    "seen": 1796878999.533321,
+    "ast_hash": "f3b0a1783a48b07a3c1959fafcfdf33f",
+    "semantic_hash": ""
+  },
+  "lib/route_bar.dart": {
+    "mtime": 1796884649.700801,
+    "seen": 1796884923.596173,
+    "ast_hash": "54da756e6696cf7b08467a979083a9d5",
+    "semantic_hash": ""
+  },
+  "lib/wifi_map.dart": {
+    "mtime": 1796884669.534345,
+    "seen": 1796884923.596176,
+    "ast_hash": "4af22ac740a83bec16ba58108179c0a8",
+    "semantic_hash": ""
+  },
+  "tool/map_check.dart": {
+    "mtime": 1796878326.5747535,
+    "seen": 1796878471.723056,
+    "ast_hash": "c47e5f44515e16fb334946de7f859bea",
+    "semantic_hash": ""
+  },
+  "lib/places.dart": {
+    "mtime": 1796884844.6884167,
+    "seen": 1796884923.596172,
+    "ast_hash": "c4433f1083bd9ff26b45ab6e7046620b",
+    "semantic_hash": ""
+  },
+  "lib/wifi_qr.dart": {
+    "mtime": 1796923897.6091933,
+    "seen": 1796923960.971741,
+    "ast_hash": "7322315de91d61a1084c80b6a04b09b5",
+    "semantic_hash": ""
+  },
+  "lib/passwords_page.dart": {
+    "mtime": 1796891055.4805176,
+    "seen": 1796891101.104585,
+    "ast_hash": "a351cbd418c3222e66e9934f46519e0e",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/PasswordTester.kt": {
+    "mtime": 1796957614.1901011,
+    "seen": 1796957641.844275,
+    "ast_hash": "ed4850b51758a750fc9161f172d3783a",
+    "semantic_hash": ""
+  },
+  "android/app/src/test/kotlin/com/wifimaster/wifi_master/PasswordTesterTest.kt": {
+    "mtime": 1796916602.0278654,
+    "seen": 1796916668.545727,
+    "ast_hash": "03a1fb630f715a8452c8a8d31672e3ed",
+    "semantic_hash": ""
+  },
+  "lib/password_test.dart": {
+    "mtime": 1796897197.0,
+    "seen": 1796898386.195889,
+    "ast_hash": "856de92a4a876da4ae3e391632faf4c6",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/WifiJoiner.kt": {
+    "mtime": 1796899532.373161,
+    "seen": 1796899669.284402,
+    "ast_hash": "c84b0306dd3c4679f667b6759baca6dd",
+    "semantic_hash": ""
+  },
+  "lib/account.dart": {
+    "mtime": 1796963319.795426,
+    "seen": 1796963419.043814,
+    "ast_hash": "5efdcb871c599f8252bbf4db0ae409ba",
+    "semantic_hash": ""
+  },
+  "lib/auth.dart": {
+    "mtime": 1796963309.5380847,
+    "seen": 1796963419.043814,
+    "ast_hash": "1f5934e48fd6d3c9908e73da566f6835",
+    "semantic_hash": ""
+  },
+  "lib/backend.dart": {
+    "mtime": 1796963294.5529833,
+    "seen": 1796963419.043815,
+    "ast_hash": "73fd124e5cac6feedabcbba763414f27",
+    "semantic_hash": ""
+  }
+}

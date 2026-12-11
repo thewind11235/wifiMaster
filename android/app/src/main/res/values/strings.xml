@@ -1,0 +1,11 @@
+<resources>
+    <string name="channel_monitor">Auto-save Wi-Fi</string>
+    <string name="channel_smart">Smart Wi-Fi</string>
+    <string name="monitor_title">wifiMaster is saving Wi-Fi automatically</string>
+    <plurals name="available_title">
+        <item quantity="one">%d Wi-Fi network available</item>
+        <item quantity="other">%d Wi-Fi networks available</item>
+    </plurals>
+    <string name="better_title">“%s” looks better</string>
+    <string name="better_text">Tap to switch to this Wi-Fi</string>
+</resources>

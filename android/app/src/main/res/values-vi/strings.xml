@@ -1,0 +1,10 @@
+<resources>
+    <string name="channel_monitor">Tự động lưu Wi-Fi</string>
+    <string name="channel_smart">Wi-Fi thông minh</string>
+    <string name="monitor_title">wifiMaster đang tự động lưu Wi-Fi</string>
+    <plurals name="available_title">
+        <item quantity="other">Có %d Wi-Fi khả dụng</item>
+    </plurals>
+    <string name="better_title">“%s” có vẻ tốt hơn</string>
+    <string name="better_text">Chạm để chuyển sang Wi-Fi này</string>
+</resources>

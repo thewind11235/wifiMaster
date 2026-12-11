@@ -1,0 +1,10 @@
+<resources>
+    <string name="channel_monitor">Wi-Fi 자동 저장</string>
+    <string name="channel_smart">스마트 Wi-Fi</string>
+    <string name="monitor_title">wifiMaster가 Wi-Fi를 자동으로 저장하고 있습니다</string>
+    <plurals name="available_title">
+        <item quantity="other">사용 가능한 Wi-Fi %d개</item>
+    </plurals>
+    <string name="better_title">“%s”이(가) 더 좋아 보입니다</string>
+    <string name="better_text">탭하여 이 Wi-Fi로 전환</string>
+</resources>
