@@ -15,6 +15,7 @@ import 'package:wifi_master/l10n.dart';
 import 'package:wifi_master/main.dart';
 import 'package:wifi_master/map_page.dart';
 import 'package:wifi_master/nearby_page.dart';
+import 'package:wifi_master/password_book.dart';
 import 'package:wifi_master/passwords_page.dart';
 import 'package:wifi_master/places.dart';
 import 'package:wifi_master/routes.dart';
@@ -838,7 +839,7 @@ void main() {
     await t.pumpAndSettle(const Duration(seconds: 3));
   });
 
-  testWidgets('sổ mật khẩu: chỉ hiện mạng có mật khẩu, thêm chuỗi mật khẩu không cần tên mạng', (t) async {
+  testWidgets('sổ mật khẩu: chỉ là mật khẩu mẫu, không hiện mạng Wi-Fi', (t) async {
     final calls = <MethodCall>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
       calls.add(c);
@@ -853,9 +854,9 @@ void main() {
     });
     await t.pumpWidget(const MaterialApp(home: PasswordsPage()));
     await t.pumpAndSettle();
-    expect(find.text('Nha'), findsOneWidget);
+    // Mạng Wi-Fi không còn trong sổ mẫu (chúng được lưu ở Lịch sử).
+    expect(find.text('Nha'), findsNothing);
     expect(find.text('Quan'), findsNothing);
-    expect(find.byIcon(Icons.bookmark_add_outlined), findsNothing);
     await t.tap(find.text('Thêm mật khẩu'));
     await t.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget); // chỉ nhập mật khẩu, không hỏi SSID
@@ -868,35 +869,38 @@ void main() {
     await t.pumpAndSettle(const Duration(seconds: 3));
   });
 
-  testWidgets('sổ mật khẩu: gom mật khẩu đã lưu vào sổ, bỏ tên mạng', (t) async {
-    String? book; // SharedPreferences giả: giữ lại giữa các lần set/get
+  testWidgets('sổ mật khẩu: thêm mật khẩu trùng thì báo, không ghi', (t) async {
+    final calls = <MethodCall>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+      calls.add(c);
+      // Sổ đã có sẵn 'matkhau456'.
       return switch (c.method) {
-        'list' => [
-          {'ssid': 'Nha', 'security': 'WPA2', 'hasPassword': true},
-          {'ssid': 'Quan', 'security': 'WPA2', 'hasPassword': true},
-        ],
-        'password' => (c.arguments as Map)['ssid'] == 'Nha' ? 'matkhaunha' : 'matkhauquan',
-        'get' => book,
-        'set' => () {
-          book = (c.arguments as Map)['value'] as String;
-          return null;
-        }(),
+        'list' => [],
+        'get' => (c.arguments as Map)['key'] == 'passwordBook' ? '["matkhau456"]' : null,
         _ => null,
       };
     });
     await t.pumpWidget(const MaterialApp(home: PasswordsPage()));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Thêm mật khẩu đã lưu vào sổ'));
+
+    // Trùng với mục đã có trong sổ.
+    await t.tap(find.text('Thêm mật khẩu'));
     await t.pumpAndSettle();
-    expect(find.text('Thêm 2 mật khẩu vào sổ?'), findsOneWidget);
-    await t.tap(find.text('Thêm'));
+    await t.enterText(find.byType(TextField), 'matkhau456');
+    await t.tap(find.text('Lưu'));
     await t.pumpAndSettle();
-    // Cả hai mật khẩu vào sổ, không kèm tên mạng (SSID không có trong giá trị đã lưu).
-    expect(book, isNotNull);
-    expect(book!.contains('matkhaunha') && book!.contains('matkhauquan'), true);
-    expect(book!.contains('Nha') || book!.contains('Quan'), false);
-    expect(find.text('Đã thêm 2 mật khẩu vào sổ'), findsOneWidget);
+    expect(find.text('Mật khẩu này đã có trong sổ'), findsOneWidget);
+
+    // Trùng với mật khẩu thông dụng.
+    await t.tap(find.text('Thêm mật khẩu'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), commonPasswords.first);
+    await t.tap(find.text('Lưu'));
+    await t.pumpAndSettle();
+    expect(find.text('Mật khẩu này đã có trong sổ'), findsOneWidget);
+
+    // Không có lần ghi nào xuống sổ.
+    expect(calls.where((c) => c.method == 'set'), isEmpty);
     await t.pumpAndSettle(const Duration(seconds: 3));
   });
 

@@ -76,8 +76,8 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
         _header(tr('Mật khẩu')),
         ListTile(
           leading: const Icon(Icons.key_outlined),
-          title: Text(tr('Sổ mật khẩu')),
-          subtitle: Text(tr('Mật khẩu Wi-Fi đã lưu. Thêm, sửa hoặc xoá tại đây.')),
+          title: Text(tr('Mật khẩu mẫu')),
+          subtitle: Text(tr('Mật khẩu mẫu để app thử khi quét Wi-Fi.')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PasswordsPage())),
         ),

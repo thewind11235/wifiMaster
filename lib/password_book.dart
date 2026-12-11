@@ -13,7 +13,65 @@ import 'wifi.dart';
 /// the server list becomes the local cache. Signed out or offline, edits stay
 /// local and sync the next time the user is signed in and online.
 const _kKey = 'passwordBook';
+const _kCommonKey = 'commonPasswords';
 final _backend = BackendApi();
+
+/// Các mật khẩu Wi-Fi thông dụng (tối thiểu 8 ký tự theo chuẩn WPA/WPA2).
+/// Đây là danh sách dựng sẵn, luôn được thử khi quét, cạnh sổ người dùng tự thêm.
+const commonPasswords = <String>[
+  // Dãy số phổ biến
+  '12345678',
+  '12345689',
+  '123456789',
+  '1234567890',
+  '987654321',
+  '87654321',
+  '12341234',
+  '12344321',
+  '11223344',
+  // Số lặp / số phong thuỷ
+  '88888888',
+  '66666666',
+  '66668888',
+  '6666!8888',
+  '00000000',
+  '11111111',
+  '99999999',
+  '77777777',
+  '55555555',
+  '22222222',
+  // Phổ biến toàn cầu
+  'password',
+  'password1',
+  'password123',
+  'qwerty123',
+  'qwertyui',
+  'Aa123456',
+  'Pass@123',
+  'Admin@123',
+  'admin123',
+  'welcome1',
+  'iloveyou',
+  // Phổ biến tại Việt Nam
+  'hoilamgi',
+  'hoilamchi',
+  'khongbiet',
+  'khongmatkhau',
+  'khongcopass',
+  'anhyeuem',
+  'emyeuanh',
+  'camonquykhach',
+  'bundaungon',
+  'thecoffeehouse',
+  'dookkivietnam',
+];
+
+/// Ghi danh sách mật khẩu thông dụng xuống phần native để bộ quét dùng.
+/// Gọi một lần lúc khởi động để native luôn có bản mới nhất.
+Future<void> pushCommonPasswords() => Api.set(_kCommonKey, jsonEncode(commonPasswords));
+
+/// Mật khẩu đã có trong sổ mẫu (của người dùng hoặc trong danh sách thông dụng)?
+bool isKnownSample(String p, List<String> book) => book.contains(p) || commonPasswords.contains(p);
 
 /// The local sample-password list (newest first).
 Future<List<String>> readLocalPasswordBook() async {

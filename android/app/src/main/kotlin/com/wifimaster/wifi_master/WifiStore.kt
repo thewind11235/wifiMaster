@@ -148,14 +148,20 @@ class WifiStore private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "wifi.
             buildList { while (c.moveToNext()) add(c.getString(0) to Vault.open(c.getString(1))) }
         }
 
-    /** Danh sách mật khẩu rời từ SharedPreferences("settings").passwordBook (chuỗi JSON array). */
-    fun passwordList(prefs: android.content.SharedPreferences): List<String> {
-        val raw = prefs.getString("passwordBook", null) ?: return emptyList()
+    /** Đọc một mảng JSON mật khẩu từ SharedPreferences("settings").[key]. */
+    private fun jsonList(prefs: android.content.SharedPreferences, key: String): List<String> {
+        val raw = prefs.getString(key, null) ?: return emptyList()
         return runCatching {
             val arr = org.json.JSONArray(raw)
             buildList { for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotEmpty() }?.let { add(it) } }
         }.getOrDefault(emptyList())
     }
+
+    /** Sổ mật khẩu mẫu người dùng tự thêm (settings.passwordBook). */
+    fun passwordList(prefs: android.content.SharedPreferences): List<String> = jsonList(prefs, "passwordBook")
+
+    /** Mật khẩu thông dụng dựng sẵn, app Flutter ghi xuống (settings.commonPasswords). */
+    fun commonList(prefs: android.content.SharedPreferences): List<String> = jsonList(prefs, "commonPasswords")
 
     /** Thêm/cập nhật một mục trong sổ mật khẩu, giữ nguyên vị trí đã lưu nếu có. */
     fun saveNetwork(ssid: String, security: String, password: String) =

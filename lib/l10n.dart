@@ -300,16 +300,26 @@ const translations = <String, (String, String)>{
     'Remove {0} networks no longer saved on the phone, including passwords and locations.',
     '휴대전화에 더 이상 없는 네트워크 {0}개를 비밀번호, 위치와 함께 삭제합니다.',
   ),
-  // Sổ mật khẩu
-  'Sổ mật khẩu': ('Password book', '비밀번호 보관함'),
-  'Mật khẩu Wi-Fi đã lưu. Thêm, sửa hoặc xoá tại đây.': (
-    'Saved Wi-Fi passwords. Add, edit or remove them here.',
-    '저장된 Wi-Fi 비밀번호입니다. 여기에서 추가, 수정, 삭제하세요.',
+  // Mật khẩu mẫu
+  'Mật khẩu mẫu': ('Sample passwords', '샘플 비밀번호'),
+  'Mật khẩu mẫu để app thử khi quét Wi-Fi.': (
+    'Sample passwords the app tries when scanning Wi-Fi.',
+    '스캔할 때 앱이 시도하는 샘플 비밀번호입니다.',
   ),
   'Chưa có mật khẩu Wi-Fi nào.\nBấm Thêm để lưu mật khẩu cho một mạng.': (
     'No Wi-Fi passwords yet.\nTap Add to save a password for a network.',
     '아직 Wi-Fi 비밀번호가 없습니다.\n추가를 눌러 네트워크 비밀번호를 저장하세요.',
   ),
+  'Chưa có mật khẩu nào.\nBấm Thêm để lưu một mật khẩu mẫu.': (
+    'No sample passwords yet.\nTap Add to save one.',
+    '샘플 비밀번호가 없습니다.\n추가를 눌러 저장하세요.',
+  ),
+  'Các mật khẩu mẫu app sẽ thử cho từng mạng khi quét. Mật khẩu của từng mạng được lưu trong Lịch sử.': (
+    'Sample passwords the app tries for each network when scanning. Each network\'s own password is kept in History.',
+    '검색할 때 각 네트워크에 시도할 샘플 비밀번호입니다. 각 네트워크의 비밀번호는 기록에 저장됩니다.',
+  ),
+  'Mật khẩu này đã có trong sổ': ('This password is already in the book', '이미 목록에 있는 비밀번호입니다'),
+  'Đã thêm mật khẩu vào sổ': ('Password added to the book', '비밀번호를 목록에 추가했습니다'),
   'Thêm mật khẩu Wi-Fi': ('Add Wi-Fi password', 'Wi-Fi 비밀번호 추가'),
   'Sửa mật khẩu Wi-Fi': ('Edit Wi-Fi password', 'Wi-Fi 비밀번호 수정'),
   'Tên mạng (SSID)': ('Network name (SSID)', '네트워크 이름(SSID)'),

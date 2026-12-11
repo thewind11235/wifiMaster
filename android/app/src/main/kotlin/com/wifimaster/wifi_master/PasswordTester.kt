@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Dò mật khẩu cho các Wi-Fi WPA/WPA2 đang thấy nhưng chưa có mật khẩu trong app.
- * Với mỗi mạng, thử: (1) mật khẩu suy ra từ chính tên mạng theo luật, rồi (2) các mật khẩu rời trong sổ.
+ * Với mỗi mạng, thử: (1) mật khẩu suy ra từ chính tên mạng theo luật, rồi (2) sổ mật khẩu mẫu và các mật khẩu thông dụng.
  * Dùng API cũ WifiManager.addNetwork (app đặt targetSdk=28) để không phải bấm xác nhận từng mạng.
  * Một số máy Android 13+ (Samsung, Xiaomi) chặn addNetwork — khi đó trả về UNSUPPORTED.
  *
@@ -107,7 +107,12 @@ object PasswordTester {
             //    Sắp mạng mạnh trước để có kết quả sớm.
             val saved = store.passwordBook().mapTo(HashSet()) { it.first }
             val prefs = Prefs.of(ctx)
-            val loose = store.passwordList(prefs)
+            // Mật khẩu mẫu để thử: sổ người dùng tự thêm, rồi tới mật khẩu thông dụng.
+            // Gộp qua LinkedHashSet để bỏ trùng (vd 88888888 có ở cả hai) → không thử lại phí thời gian.
+            val loose = LinkedHashSet<String>().apply {
+                addAll(store.passwordList(prefs))
+                addAll(store.commonList(prefs))
+            }.toList()
             // Bộ nhớ mật khẩu-thất-bại: bỏ qua các cặp (mạng, mật khẩu) đã thử sai trong 1 ngày.
             val failed = loadFailed(prefs)
             val targets = levelBySsid.keys

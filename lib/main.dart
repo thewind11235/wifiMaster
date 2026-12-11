@@ -23,6 +23,7 @@ Future<void> main() async {
   } on PlatformException {
     // Giữ ngôn ngữ hệ thống.
   }
+  unawaited(pushCommonPasswords());
   unawaited(initAuth().then((_) => syncPasswordBook()));
   initSharing();
   runApp(const App());
