@@ -52,7 +52,7 @@ object PasswordTester {
      */
     fun run(
         ctx: Context,
-        onProgress: (done: Int, total: Int, current: String, password: String, pwDone: Int, pwTotal: Int, skipped: Int) -> Unit,
+        onProgress: (done: Int, total: Int, current: String, password: String, pwDone: Int, pwTotal: Int) -> Unit,
         onFound: (ssid: String, password: String) -> Unit,
         onDone: (List<Result>) -> Unit,
     ) = WifiMonitor.io.execute {
@@ -135,7 +135,7 @@ object PasswordTester {
             //    bỏ các cặp đã thử-sai gần đây). Việc này không đụng tới sóng nên làm trước được, nhờ đó
             //    biết TỔNG số mật khẩu để hiện "đã thử X/Y" cho người dùng theo dõi còn bao nhiêu.
             val plan = LinkedHashMap<String, List<String>>()
-            var skippedPw = 0 // số mật khẩu bị NÉ nhờ nhớ đã-thử-sai trước đó (để khoe tiết kiệm)
+            var skippedPw = 0 // số mật khẩu bị NÉ nhờ nhớ đã-thử-sai trước đó (chỉ ghi log chẩn đoán)
             for (ssid in targets) {
                 val allPws = LinkedHashSet<String>().apply { addAll(namePasswords(ssid)); addAll(loose) }
                 val seen = failed[ssid]
@@ -153,7 +153,7 @@ object PasswordTester {
             for ((i, ssid) in targets.withIndex()) {
                 if (cancelled.get()) break
                 val pws = plan[ssid] ?: emptyList()
-                onProgress(i, targets.size, ssid, "", triedPw, totalPw, skippedPw)
+                onProgress(i, targets.size, ssid, "", triedPw, totalPw)
                 if (pws.isEmpty()) {
                     // Mọi mật khẩu đều đã thử-sai trong ngày → bỏ qua, không đụng tới sóng (nhanh).
                     dbg.appendLine("--- skip '$ssid': mật khẩu đã thử-sai gần đây ---")
@@ -168,7 +168,7 @@ object PasswordTester {
                     if (cancelled.get()) break
                     tried++
                     triedPw++
-                    onProgress(i, targets.size, ssid, pw, triedPw, totalPw, skippedPw)
+                    onProgress(i, targets.size, ssid, pw, triedPw, totalPw)
                     val a = tryOne(wm, ssid, pw, authError)
                     if (a == Attempt.MATCHED) { outcome = Status.MATCHED; hitPw = pw; onFound(ssid, pw); break }
                     if (a == Attempt.UNSUPPORTED) { outcome = Status.UNSUPPORTED; break }
@@ -184,7 +184,7 @@ object PasswordTester {
                     runCatching { store.setPassword(ssid, hitPw) }.onSuccess { savedAny = true }
                 }
             }
-            onProgress(targets.size, targets.size, "", "", triedPw, totalPw, skippedPw)
+            onProgress(targets.size, targets.size, "", "", triedPw, totalPw)
             if (savedAny) WifiStore.notifyChange()
             runCatching { saveFailed(prefs, failed) } // ghi nhớ các lần sai để lần sau quét nhanh hơn
             onDone(results)

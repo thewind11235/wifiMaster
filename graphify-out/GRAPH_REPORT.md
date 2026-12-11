@@ -1,17 +1,17 @@
 # Graph Report - wifiMasterz  (2026-12-11)
 
 ## Corpus Check
-- 55 files · ~42,232 words
+- 55 files · ~42,144 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 43 file(s) not represented in the graph (top: .xml 14, (none) 6, .plist 4)
 
 ## Summary
-- 1100 nodes · 1703 edges · 51 communities (35 shown, 16 thin omitted)
+- 1102 nodes · 1705 edges · 49 communities (34 shown, 15 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 22 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `59036692`
+- Built from commit: `78f9d3f6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -56,11 +56,9 @@
 - l10n.dart
 - password_book.dart
 - places.dart
-- MaterialPageRoute
+- PasswordTester.kt
 - BackendException
-- _HomeState
 - MapPage
-- Gate
 
 ## God Nodes (most connected - your core abstractions)
 1. `WifiStore` - 27 edges
@@ -83,7 +81,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (51 total, 16 thin omitted)
+## Communities (49 total, 15 thin omitted)
 
 ### Community 0 - "WifiBridge"
 Cohesion: 0.06
@@ -91,7 +89,7 @@ Nodes (14): CoreLocation, Flutter, AppDelegate, Wifi, WifiBridge, .allowed, .loc
 
 ### Community 2 - "wifi.dart"
 Cohesion: 0.02
-Nodes (78): accuracy, address, Api, Area, cancelPasswordTest, _ch, changes, clearAllPasswordCache (+70 more)
+Nodes (79): accuracy, address, Api, Area, cancelPasswordTest, _ch, changes, clearAllPasswordCache (+71 more)
 
 ### Community 3 - "history_page.dart"
 Cohesion: 0.06
@@ -102,8 +100,8 @@ Cohesion: 0.12
 Nodes (16): build, _cancel, _cancelling, createState, _done, _error, _found, initState (+8 more)
 
 ### Community 5 - "SmartWifi.kt"
-Cohesion: 0.08
-Nodes (5): MonitorService, Prefs, SmartWifi, BroadcastReceiver, Runnable
+Cohesion: 0.12
+Nodes (4): Prefs, SmartWifi, BroadcastReceiver, Runnable
 
 ### Community 6 - "nearby_page.dart"
 Cohesion: 0.06
@@ -150,8 +148,8 @@ Cohesion: 0.13
 Nodes (11): _add, build, _commonTile, _copyText, createState, _custom, _customTile, _header (+3 more)
 
 ### Community 27 - "settings_page.dart"
-Cohesion: 0.14
-Nodes (9): createState, didChangeAppLifecycleState, dispose, _header, initState, _language, _load, _s (+1 more)
+Cohesion: 0.11
+Nodes (12): build, build, build, createState, didChangeAppLifecycleState, dispose, _header, initState (+4 more)
 
 ### Community 28 - "wifi_map.dart"
 Cohesion: 0.04
@@ -182,8 +180,8 @@ Cohesion: 0.29
 Nodes (4): fake, g, hubs, r
 
 ### Community 37 - "PasswordTester.kt"
-Cohesion: 0.05
-Nodes (20): Attempt, MATCHED, UNSUPPORTED, WRONG_CONFIRMED, WRONG_INCONCLUSIVE, PasswordTester, BroadcastReceiver, Probe (+12 more)
+Cohesion: 0.07
+Nodes (18): Attempt, MATCHED, UNSUPPORTED, WRONG_CONFIRMED, WRONG_INCONCLUSIVE, PasswordTester, Probe, MATCHED (+10 more)
 
 ### Community 38 - "backend.dart"
 Cohesion: 0.05
@@ -202,8 +200,8 @@ Cohesion: 0.11
 Nodes (16): build, _busy, createState, initState, _load, _match, _page, _password (+8 more)
 
 ### Community 42 - "State"
-Cohesion: 0.20
-Nodes (12): SignInPrompt, _SignInPromptState, HistoryPage, _HistoryPageState, PasswordDialog, _PasswordDialogState, WifiCard, _WifiCardState (+4 more)
+Cohesion: 0.14
+Nodes (18): SignInPrompt, _SignInPromptState, HistoryPage, _HistoryPageState, PasswordDialog, _PasswordDialogState, WifiCard, _WifiCardState (+10 more)
 
 ### Community 43 - "l10n.dart"
 Cohesion: 0.20
@@ -217,18 +215,14 @@ Nodes (15): addSamplePassword, _backend, commonPasswords, isKnownSample, _kCommo
 Cohesion: 0.13
 Nodes (9): _cache, client, detailed, find, gap, _key, _nextSlot, of (+1 more)
 
-### Community 46 - "MaterialPageRoute"
-Cohesion: 0.50
-Nodes (3): build, build, build
-
-### Community 48 - "_HomeState"
-Cohesion: 0.40
-Nodes (4): Home, _HomeState, SettingsPage, _SettingsPageState
+### Community 46 - "PasswordTester.kt"
+Cohesion: 0.10
+Nodes (3): MonitorService, BroadcastReceiver, WifiJoiner
 
 ## Knowledge Gaps
-- **536 isolated node(s):** `MATCHED`, `WRONG`, `UNSUPPORTED`, `SKIPPED`, `ERROR` (+531 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 682 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **16 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **537 isolated node(s):** `MATCHED`, `WRONG`, `UNSUPPORTED`, `SKIPPED`, `ERROR` (+532 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 684 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **15 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
@@ -236,14 +230,14 @@ _Questions this graph is uniquely positioned to answer:_
 - **Why does `Position` connect `routes.dart` to `wifi.dart`, `history_page.dart`, `main.dart`, `map_page.dart`, `wifi_map.dart`?**
   _High betweenness centrality (0.021) - this node is a cross-community bridge._
 - **What connects `MATCHED`, `WRONG`, `UNSUPPORTED` to the rest of the system?**
-  _536 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _537 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `WifiBridge` be split into smaller, more focused modules?**
   _Cohesion score 0.05593220338983051 - nodes in this community are weakly interconnected._
+- **Why does `PasswordTester` connect `PasswordTester.kt` to `PasswordTester.kt`?**
+  _High betweenness centrality (0.017) - this node is a cross-community bridge._
 - **Should `WifiStore.kt` be split into smaller, more focused modules?**
   _Cohesion score 0.07973421926910298 - nodes in this community are weakly interconnected._
 - **Should `wifi.dart` be split into smaller, more focused modules?**
-  _Cohesion score 0.023809523809523808 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.023255813953488372 - nodes in this community are weakly interconnected._
 - **Should `history_page.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.05555555555555555 - nodes in this community are weakly interconnected._
-- **Should `password_test.dart` be split into smaller, more focused modules?**
-  _Cohesion score 0.11764705882352941 - nodes in this community are weakly interconnected._

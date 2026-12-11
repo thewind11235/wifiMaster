@@ -410,10 +410,6 @@ const translations = <String, (String, String)>{
   'Đã thử {0}/{1}: {2}': ('Tested {0}/{1}: {2}', '{0}/{1} 테스트: {2}'),
   'Đã thử {0}/{1} mật khẩu': ('Tried {0}/{1} passwords', '{0}/{1} 비밀번호 시도'),
   'Tiến độ: {0}/{1} mạng': ('Progress: {0}/{1} networks', '진행: {0}/{1} 네트워크'),
-  'Đã né {0} mật khẩu từng thử sai (tiết kiệm thời gian)': (
-    'Skipped {0} passwords that failed before (saves time)',
-    '이전에 실패한 비밀번호 {0}개 건너뜀 (시간 절약)',
-  ),
   'Quên mật khẩu đã thử sai (quét lại từ đầu)': (
     'Forget failed passwords (rescan from scratch)',
     '실패한 비밀번호 잊기 (처음부터 다시 검색)',
