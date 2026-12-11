@@ -39,6 +39,51 @@ class AuthUser {
   };
 }
 
+class BackendException implements Exception {
+  final int status;
+  const BackendException(this.status);
+  bool get unauthorized => status == 401;
+  @override
+  String toString() => 'BackendException($status)';
+}
+
+/// A Wi-Fi network shared by app users.
+class SharedNetwork {
+  final int id;
+  final String ssid, password;
+  final String? security;
+  final double? lat, lng;
+  final int successCount;
+  final DateTime updatedAt;
+
+  /// The current user shares / vouches for it.
+  final bool mine;
+
+  const SharedNetwork({
+    required this.id,
+    required this.ssid,
+    required this.password,
+    this.security,
+    this.lat,
+    this.lng,
+    required this.successCount,
+    required this.updatedAt,
+    required this.mine,
+  });
+
+  factory SharedNetwork.fromJson(Map<String, dynamic> j) => SharedNetwork(
+    id: (j['id'] as num).toInt(),
+    ssid: j['ssid'] as String,
+    password: j['password'] as String? ?? '',
+    security: j['security'] as String?,
+    lat: (j['lat'] as num?)?.toDouble(),
+    lng: (j['lng'] as num?)?.toDouble(),
+    successCount: (j['successCount'] as num?)?.toInt() ?? 1,
+    updatedAt: DateTime.tryParse(j['updatedAt'] as String? ?? '') ?? DateTime.now(),
+    mine: j['mine'] == true,
+  );
+}
+
 class BackendAuthResult {
   final String token;
   final AuthUser user;
@@ -66,6 +111,67 @@ class BackendApi {
       AuthUser.fromJson(m['user'] as Map<String, dynamic>),
     );
   }
+
+  Map<String, String> _auth(String token, {bool json = false}) => {
+    'authorization': 'Bearer $token',
+    if (json) 'content-type': 'application/json',
+  };
+
+  /// Throws [BackendException] for any non-2xx response.
+  dynamic _decode(http.Response r) {
+    if (r.statusCode < 200 || r.statusCode >= 300) throw BackendException(r.statusCode);
+    return r.body.isEmpty ? null : jsonDecode(r.body);
+  }
+
+  /// Share a network the user connected to (or vouch for it again).
+  Future<SharedNetwork> share(
+    String token, {
+    required String ssid,
+    required String password,
+    required String security,
+    required double lat,
+    required double lng,
+  }) async {
+    final r = await _client.post(
+      Uri.parse('$kBackendBaseUrl/networks'),
+      headers: _auth(token, json: true),
+      body: jsonEncode({'ssid': ssid, 'password': password, 'security': security, 'lat': lat, 'lng': lng}),
+    );
+    return SharedNetwork.fromJson(_decode(r) as Map<String, dynamic>);
+  }
+
+  /// Networks the user currently shares / vouches for.
+  Future<List<SharedNetwork>> mine(String token) async {
+    final r = await _client.get(Uri.parse('$kBackendBaseUrl/networks/mine'), headers: _auth(token));
+    return [for (final m in _decode(r) as List) SharedNetwork.fromJson(m as Map<String, dynamic>)];
+  }
+
+  /// Shared networks inside a bounding box (for the map).
+  Future<List<SharedNetwork>> inBox(String token, double minLat, double minLng, double maxLat, double maxLng) async {
+    final r = await _client.get(
+      Uri.parse('$kBackendBaseUrl/networks').replace(queryParameters: {
+        'minLat': '$minLat',
+        'minLng': '$minLng',
+        'maxLat': '$maxLat',
+        'maxLng': '$maxLng',
+      }),
+      headers: _auth(token),
+    );
+    return [for (final m in _decode(r) as List) SharedNetwork.fromJson(m as Map<String, dynamic>)];
+  }
+
+  Future<void> confirm(String token, int id) async =>
+      _decode(await _client.post(Uri.parse('$kBackendBaseUrl/networks/$id/confirm'), headers: _auth(token)));
+
+  Future<void> report(String token, int id, String reason) async => _decode(await _client.post(
+    Uri.parse('$kBackendBaseUrl/networks/$id/report'),
+    headers: _auth(token, json: true),
+    body: jsonEncode({'reason': reason}),
+  ));
+
+  /// Stop sharing (drops this user's vouch).
+  Future<void> unshare(String token, int id) async =>
+      _decode(await _client.delete(Uri.parse('$kBackendBaseUrl/networks/$id'), headers: _auth(token)));
 
   /// Validate a stored session token and return the current user.
   Future<AuthUser?> me(String token) async {

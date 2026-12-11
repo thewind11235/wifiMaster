@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'auth.dart';
 import 'l10n.dart';
 import 'main.dart';
 import 'places.dart';
 import 'routes.dart';
+import 'sharing.dart';
 import 'wifi.dart';
 import 'wifi_qr.dart';
 
@@ -277,6 +279,35 @@ class _WifiCardState extends State<WifiCard> {
     await _remove();
   }
 
+  Future<void> _share() async {
+    if (!authState.value.signedIn) return toast(context, tr('Hãy đăng nhập trong Cài đặt để chia sẻ'));
+    if (!await _ask(
+      tr('Chia sẻ "{0}"?', [w.ssid]),
+      tr('Mọi người dùng wifiMaster sẽ thấy tên, mật khẩu và vị trí của mạng này trên bản đồ. Chỉ chia sẻ mạng công cộng hoặc mạng bạn được phép chia sẻ.'),
+      tr('Chia sẻ'),
+    )) {
+      return;
+    }
+    final open = w.security == 'OPEN' || w.security == 'OWE';
+    final p = open ? '' : await _read();
+    if (p == null) return;
+    final r = await shareWifi(w, p);
+    if (!mounted) return;
+    toast(context, switch (r) {
+      ShareResult.ok => tr('Đã chia sẻ lên bản đồ'),
+      ShareResult.signedOut => tr('Hãy đăng nhập trong Cài đặt để chia sẻ'),
+      ShareResult.noLocation => tr('Chưa có vị trí'),
+      ShareResult.noPassword => tr('Chưa có mật khẩu'),
+      ShareResult.unsupported => tr('Không chia sẻ được mạng này'),
+      ShareResult.failed => tr('Có lỗi xảy ra'),
+    });
+  }
+
+  Future<void> _unshare() async {
+    final ok = await unshareWifi(w.ssid);
+    if (mounted) toast(context, ok ? tr('Đã ngừng chia sẻ') : tr('Có lỗi xảy ra'));
+  }
+
   Future<void> _locate() async {
     setState(() => _locating = true);
     final ok = await Api.locate(w.ssid);
@@ -299,6 +330,13 @@ class _WifiCardState extends State<WifiCard> {
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final small = Theme.of(context).textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant);
+    return ValueListenableBuilder(
+      valueListenable: myShared,
+      builder: (context, mine, _) => _card(context, c, small, mine.containsKey(w.ssid)),
+    );
+  }
+
+  Widget _card(BuildContext context, ColorScheme c, TextStyle small, bool shared) {
     return Card(
       elevation: 0,
       color: widget.connected ? c.primaryContainer : c.surfaceContainer,
@@ -309,7 +347,17 @@ class _WifiCardState extends State<WifiCard> {
           Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(w.ssid, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                Row(children: [
+                  Flexible(child: Text(w.ssid, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                  if (shared)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Tooltip(
+                        message: tr('Đang chia sẻ lên bản đồ'),
+                        child: Icon(Icons.public, size: 16, color: c.primary),
+                      ),
+                    ),
+                ]),
                 Text(
                   [
                     securityLabel(w.security),
@@ -333,6 +381,10 @@ class _WifiCardState extends State<WifiCard> {
                 // Android không cho app quên mạng của máy.
                 if (Theme.of(context).platform == TargetPlatform.iOS)
                   PopupMenuItem(value: _forget, child: Text(tr('Quên mạng này'))),
+                if (shared)
+                  PopupMenuItem(value: _unshare, child: Text(tr('Ngừng chia sẻ')))
+                else if (authConfigured && canShare(w))
+                  PopupMenuItem(value: _share, child: Text(tr('Chia sẻ lên bản đồ'))),
                 PopupMenuItem(value: _delete, child: Text(tr('Xoá khỏi lịch sử'))),
               ],
             ),

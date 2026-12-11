@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:wifi_master/backend.dart';
 import 'package:wifi_master/history_page.dart';
 import 'package:wifi_master/l10n.dart';
 import 'package:wifi_master/main.dart';
@@ -14,6 +15,7 @@ import 'package:wifi_master/nearby_page.dart';
 import 'package:wifi_master/passwords_page.dart';
 import 'package:wifi_master/places.dart';
 import 'package:wifi_master/routes.dart';
+import 'package:wifi_master/sharing.dart';
 import 'package:wifi_master/wifi.dart';
 import 'package:wifi_master/wifi_map.dart';
 import 'package:wifi_master/wifi_qr.dart';
@@ -192,6 +194,39 @@ void main() {
       }
     });
   }
+
+  test('chia sẻ: chỉ mạng đã kết nối, có vị trí, không phải doanh nghiệp', () {
+    Wifi w(Map m) => Wifi.from({'ssid': 'A', 'hasPassword': true, 'connected': 1, 'lat': 21.0, 'lng': 105.8, ...m});
+    expect(canShare(w({'security': 'WPA2'})), true);
+    expect(canShare(w({'security': 'OPEN', 'hasPassword': false})), true);
+    expect(canShare(w({'security': 'EAP'})), false);
+    expect(canShare(w({'security': 'WPA2', 'lat': null})), false);
+    expect(canShare(w({'security': 'WPA2', 'connected': null})), false);
+    expect(canShare(w({'security': 'WPA2', 'hasPassword': false})), false);
+  });
+
+  test('backend: gửi mạng chia sẻ kèm token, đọc kết quả, báo 401', () async {
+    late http.Request sent;
+    final api = BackendApi(MockClient((r) async {
+      sent = r;
+      if (r.headers['authorization'] != 'Bearer good') return http.Response('{"error":"unauthorized"}', 401);
+      return http.Response(
+        jsonEncode({
+          'id': 7, 'ssid': 'Cafe', 'password': 'pass1234', 'security': 'WPA2',
+          'lat': 21.0, 'lng': 105.8, 'successCount': 2, 'updatedAt': '2026-12-11T00:00:00.000Z', 'mine': true,
+        }),
+        201,
+      );
+    }));
+    final n = await api.share('good', ssid: 'Cafe', password: 'pass1234', security: 'WPA2', lat: 21.0, lng: 105.8);
+    expect(sent.url.path, '/networks');
+    expect(jsonDecode(sent.body), {'ssid': 'Cafe', 'password': 'pass1234', 'security': 'WPA2', 'lat': 21.0, 'lng': 105.8});
+    expect((n.id, n.successCount, n.mine), (7, 2, true));
+    expect(
+      () => api.share('bad', ssid: 'Cafe', password: 'pass1234', security: 'WPA2', lat: 21.0, lng: 105.8),
+      throwsA(isA<BackendException>().having((e) => e.unauthorized, 'unauthorized', true)),
+    );
+  });
 
   test('khoảng cách', () {
     // Hà Nội - TP.HCM theo đường chim bay khoảng 1.140 km.

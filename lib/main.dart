@@ -11,6 +11,7 @@ import 'map_page.dart';
 import 'nearby_page.dart';
 import 'routes.dart';
 import 'settings_page.dart';
+import 'sharing.dart';
 import 'wifi.dart';
 
 Future<void> main() async {
@@ -21,6 +22,7 @@ Future<void> main() async {
     // Giữ ngôn ngữ hệ thống.
   }
   unawaited(initAuth());
+  initSharing();
   runApp(const App());
 }
 
