@@ -10,7 +10,7 @@ const String kBackendBaseUrl = 'https://wifimaster.npycorp.com/api';
 /// Web OAuth client ID from Google Cloud Console, used as the Google
 /// Sign-In `serverClientId` so the ID token's audience matches the backend.
 /// Fill this in after creating the OAuth clients (see backend README).
-const String kGoogleServerClientId = '';
+const String kGoogleServerClientId = '810435840515-7t648kicc7jk0k6egtuabifre81484bs.apps.googleusercontent.com';
 
 /// A signed-in user as returned by the backend.
 class AuthUser {
