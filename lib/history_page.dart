@@ -122,8 +122,20 @@ class _HistoryPageState extends State<HistoryPage> {
       for (final w in widget.wifis)
         if (q.isEmpty || w.ssid.toLowerCase().contains(q) || (w.address ?? '').toLowerCase().contains(q)) w,
     ];
-    final i = list.indexWhere((w) => w.ssid == widget.current);
-    if (i > 0) list.insert(0, list.removeAt(i));
+    // Sắp xếp: mạng đang kết nối lên đầu; rồi CÓ MẬT KHẨU trước; rồi GẦN hơn lên trên
+    // (mạng chưa có vị trí coi như xa vô cùng → xuống cuối nhóm); cuối cùng theo tên cho ổn định.
+    final here = widget.here;
+    double distOf(Wifi w) => (here != null && w.hasLocation && w.lat != null && w.lng != null)
+        ? distanceMeters(here, (lat: w.lat!, lng: w.lng!)).toDouble()
+        : double.infinity;
+    list.sort((a, b) {
+      final ca = a.ssid == widget.current, cb = b.ssid == widget.current;
+      if (ca != cb) return ca ? -1 : 1;
+      if (a.hasPassword != b.hasPassword) return a.hasPassword ? -1 : 1;
+      final d = distOf(a).compareTo(distOf(b));
+      if (d != 0) return d;
+      return a.ssid.compareTo(b.ssid);
+    });
 
     _filteredCount = list.length;
     final shown = list.length <= _visible ? list : list.sublist(0, _visible);

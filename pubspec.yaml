@@ -1,7 +1,7 @@
 name: wifi_master
 description: "Lịch sử Wi-Fi: tên, mật khẩu, vị trí."
 publish_to: 'none'
-version: 1.2.0+13
+version: 1.2.1+14
 
 environment:
   sdk: ^3.12.2
