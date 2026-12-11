@@ -24,9 +24,11 @@ object PasswordTester {
     private const val TAG = "wifiMaster"
     private const val TIMEOUT_MS = 10_000L
 
-    // Bộ nhớ tăng tốc: một cặp (mạng, mật khẩu) đã thử SAI sẽ bị bỏ qua trong 1 ngày để không
-    // phí thời gian thử lại ở lần quét sau. Chỉ ghi khi lỗi xác thực thật (sai mật khẩu).
-    private const val FAILED_TTL_MS = 24 * 60 * 60 * 1000L
+    // Bộ nhớ tăng tốc: một cặp (mạng, mật khẩu) đã thử SAI sẽ được GHI NHỚ LÂU DÀI và bỏ qua ở mọi
+    // lần quét sau — mật khẩu Wi-Fi hiếm khi đổi nên không cần thử lại, tiết kiệm thời gian. Chỉ ghi
+    // khi bắt tay xác thực CHẮC CHẮN sai (không ghi khi rớt sóng/hết giờ), nên né vĩnh viễn là an toàn.
+    // Giữ tối đa MAX_FAILED mục mới nhất để không phình bộ nhớ.
+    private const val MAX_FAILED = 20000
     // Mật khẩu đúng hoàn tất bắt tay 4 bước trong ~1-2s. Vào bắt tay mà quá mốc này chưa COMPLETED
     // thì coi là sai → thoát sớm (thay vì chờ hết TIMEOUT_MS) để quét nhanh hơn nhiều.
     private const val HANDSHAKE_GRACE_MS = 5_000L
@@ -50,7 +52,7 @@ object PasswordTester {
      */
     fun run(
         ctx: Context,
-        onProgress: (done: Int, total: Int, current: String, password: String, pwDone: Int, pwTotal: Int) -> Unit,
+        onProgress: (done: Int, total: Int, current: String, password: String, pwDone: Int, pwTotal: Int, skipped: Int) -> Unit,
         onFound: (ssid: String, password: String) -> Unit,
         onDone: (List<Result>) -> Unit,
     ) = WifiMonitor.io.execute {
@@ -114,7 +116,8 @@ object PasswordTester {
                 addAll(store.passwordList(prefs))
                 addAll(store.commonList(prefs))
             }.toList()
-            // Bộ nhớ mật khẩu-thất-bại: bỏ qua các cặp (mạng, mật khẩu) đã thử sai trong 1 ngày.
+            // Bộ nhớ mật khẩu-thất-bại, NHÓM THEO SSID: bỏ qua các mật khẩu đã thử sai cho đúng mạng đó.
+            // Nhóm theo mạng để có thể xoá cache riêng từng Wi-Fi.
             val failed = loadFailed(prefs)
             val targets = levelBySsid.keys
                 .filter { it !in saved }
@@ -132,12 +135,17 @@ object PasswordTester {
             //    bỏ các cặp đã thử-sai gần đây). Việc này không đụng tới sóng nên làm trước được, nhờ đó
             //    biết TỔNG số mật khẩu để hiện "đã thử X/Y" cho người dùng theo dõi còn bao nhiêu.
             val plan = LinkedHashMap<String, List<String>>()
+            var skippedPw = 0 // số mật khẩu bị NÉ nhờ nhớ đã-thử-sai trước đó (để khoe tiết kiệm)
             for (ssid in targets) {
                 val allPws = LinkedHashSet<String>().apply { addAll(namePasswords(ssid)); addAll(loose) }
-                plan[ssid] = allPws.filter { pwKey(ssid, it) !in failed }
+                val seen = failed[ssid]
+                val pws = if (seen == null) allPws.toList() else allPws.filter { pwKey(ssid, it) !in seen }
+                skippedPw += allPws.size - pws.size
+                plan[ssid] = pws
             }
             val totalPw = plan.values.sumOf { it.size }
             var triedPw = 0
+            dbg.appendLine("plan: totalPw=$totalPw skippedByCache=$skippedPw failedCache=${failed.size}")
 
             // 4) Thử từng mạng; với mỗi mạng thử lần lượt mật khẩu đã dựng ở trên.
             //    Khớp mạng nào thì lưu mật khẩu mạng đó và chuyển sang mạng tiếp theo.
@@ -145,7 +153,7 @@ object PasswordTester {
             for ((i, ssid) in targets.withIndex()) {
                 if (cancelled.get()) break
                 val pws = plan[ssid] ?: emptyList()
-                onProgress(i, targets.size, ssid, "", triedPw, totalPw)
+                onProgress(i, targets.size, ssid, "", triedPw, totalPw, skippedPw)
                 if (pws.isEmpty()) {
                     // Mọi mật khẩu đều đã thử-sai trong ngày → bỏ qua, không đụng tới sóng (nhanh).
                     dbg.appendLine("--- skip '$ssid': mật khẩu đã thử-sai gần đây ---")
@@ -160,13 +168,14 @@ object PasswordTester {
                     if (cancelled.get()) break
                     tried++
                     triedPw++
-                    onProgress(i, targets.size, ssid, pw, triedPw, totalPw)
+                    onProgress(i, targets.size, ssid, pw, triedPw, totalPw, skippedPw)
                     val a = tryOne(wm, ssid, pw, authError)
                     if (a == Attempt.MATCHED) { outcome = Status.MATCHED; hitPw = pw; onFound(ssid, pw); break }
                     if (a == Attempt.UNSUPPORTED) { outcome = Status.UNSUPPORTED; break }
                     // Chỉ đánh dấu thất bại khi CHẮC CHẮN sai (bắt tay thất bại), không phải do tín hiệu
                     // yếu/hết giờ — tránh bỏ nhầm một mật khẩu đúng ở lần quét sau.
-                    if (a == Attempt.WRONG_CONFIRMED) failed[pwKey(ssid, pw)] = System.currentTimeMillis()
+                    if (a == Attempt.WRONG_CONFIRMED)
+                        failed.getOrPut(ssid) { HashMap() }[pwKey(ssid, pw)] = System.currentTimeMillis()
                 }
                 dbg.appendLine("=> '$ssid' $outcome after $tried try")
                 results += Result(ssid, hitPw, outcome)
@@ -175,7 +184,7 @@ object PasswordTester {
                     runCatching { store.setPassword(ssid, hitPw) }.onSuccess { savedAny = true }
                 }
             }
-            onProgress(targets.size, targets.size, "", "", triedPw, totalPw)
+            onProgress(targets.size, targets.size, "", "", triedPw, totalPw, skippedPw)
             if (savedAny) WifiStore.notifyChange()
             runCatching { saveFailed(prefs, failed) } // ghi nhớ các lần sai để lần sau quét nhanh hơn
             onDone(results)
@@ -220,25 +229,55 @@ object PasswordTester {
         java.security.MessageDigest.getInstance("SHA-256").digest("$ssid\u0000$pw".toByteArray())
             .take(9).joinToString("") { "%02x".format(it) }
 
-    /** Nạp bộ nhớ mật khẩu-thất-bại còn hạn (bỏ các mục đã quá [FAILED_TTL_MS]). */
-    private fun loadFailed(prefs: android.content.SharedPreferences): MutableMap<String, Long> {
+    /**
+     * Nạp bộ nhớ mật khẩu-thất-bại, NHÓM THEO SSID: `{ ssid: { pwKey: ts } }` (giữ lâu dài, không hết hạn).
+     * Tự bỏ qua dữ liệu định dạng cũ (phẳng) — chỉ là cache tốc độ, mất thì quét lại một lần.
+     */
+    private fun loadFailed(prefs: android.content.SharedPreferences): MutableMap<String, MutableMap<String, Long>> {
         val raw = prefs.getString("failedPw", null) ?: return HashMap()
-        val now = System.currentTimeMillis()
         return runCatching {
-            val o = org.json.JSONObject(raw)
-            HashMap<String, Long>().apply {
-                for (k in o.keys()) { val ts = o.optLong(k); if (now - ts in 0 until FAILED_TTL_MS) put(k, ts) }
+            val root = org.json.JSONObject(raw)
+            HashMap<String, MutableMap<String, Long>>().apply {
+                for (ssid in root.keys()) {
+                    val inner = root.optJSONObject(ssid) ?: continue // bỏ mục định dạng cũ
+                    val bucket = HashMap<String, Long>()
+                    for (k in inner.keys()) bucket[k] = inner.optLong(k)
+                    if (bucket.isNotEmpty()) put(ssid, bucket)
+                }
             }
         }.getOrDefault(HashMap())
     }
 
-    /** Lưu bộ nhớ mật khẩu-thất-bại (giữ tối đa 5000 mục mới nhất cho gọn). */
-    private fun saveFailed(prefs: android.content.SharedPreferences, m: Map<String, Long>) {
-        val trimmed = if (m.size <= 5000) m
-            else m.entries.sortedByDescending { it.value }.take(5000).associate { it.toPair() }
-        val o = org.json.JSONObject()
-        for ((k, v) in trimmed) o.put(k, v)
-        prefs.edit().putString("failedPw", o.toString()).apply()
+    /** Lưu bộ nhớ mật khẩu-thất-bại (giữ tối đa [MAX_FAILED] mục mới nhất trên toàn bộ cho gọn). */
+    private fun saveFailed(prefs: android.content.SharedPreferences, m: Map<String, MutableMap<String, Long>>) {
+        val total = m.values.sumOf { it.size }
+        var keep = m
+        if (total > MAX_FAILED) {
+            // Giữ MAX_FAILED cặp có thời gian mới nhất trên toàn bộ các mạng.
+            val cutoff = m.values.flatMap { it.values }.sortedDescending().take(MAX_FAILED).lastOrNull() ?: 0L
+            keep = m.mapValues { (_, b) -> b.filterValues { it >= cutoff }.toMutableMap() }.filterValues { it.isNotEmpty() }
+        }
+        val root = org.json.JSONObject()
+        for ((ssid, bucket) in keep) {
+            val inner = org.json.JSONObject()
+            for ((k, v) in bucket) inner.put(k, v)
+            root.put(ssid, inner)
+        }
+        prefs.edit().putString("failedPw", root.toString()).apply()
+    }
+
+    /** Xoá nhớ mật khẩu-thất-bại của MỘT mạng. Trả về số mật khẩu đã quên (để báo cho người dùng). */
+    fun clearFailed(ctx: Context, ssid: String): Int {
+        val prefs = Prefs.of(ctx)
+        val failed = loadFailed(prefs)
+        val n = failed.remove(ssid)?.size ?: 0
+        if (n > 0) saveFailed(prefs, failed)
+        return n
+    }
+
+    /** Xoá toàn bộ nhớ mật khẩu-thất-bại của mọi mạng. */
+    fun clearAllFailed(ctx: Context) {
+        Prefs.of(ctx).edit().remove("failedPw").apply()
     }
 
     internal fun namePasswords(ssid: String): List<String> {

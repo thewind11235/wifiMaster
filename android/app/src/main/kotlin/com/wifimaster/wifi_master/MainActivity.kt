@@ -140,10 +140,11 @@ class MainActivity : FlutterActivity() {
             "scan" -> scan(r)
             "testPasswords" -> PasswordTester.run(
                 applicationContext,
-                onProgress = { done, total, current, password, pwDone, pwTotal ->
+                onProgress = { done, total, current, password, pwDone, pwTotal, skipped ->
                     main.post {
                         testSink?.success(mapOf("type" to "progress", "done" to done, "total" to total,
-                            "current" to current, "password" to password, "pwDone" to pwDone, "pwTotal" to pwTotal))
+                            "current" to current, "password" to password, "pwDone" to pwDone,
+                            "pwTotal" to pwTotal, "skipped" to skipped))
                     }
                 },
                 onFound = { ssid, password ->
@@ -159,6 +160,9 @@ class MainActivity : FlutterActivity() {
                 },
             )
             "cancelTest" -> { PasswordTester.cancel(); r.success(null) }
+            // Xoá nhớ mật khẩu-thất-bại của MỘT mạng (trả về số mục đã xoá), hoặc của tất cả.
+            "clearPwCache" -> r.success(PasswordTester.clearFailed(applicationContext, str("ssid")))
+            "clearAllPwCache" -> { PasswordTester.clearAllFailed(applicationContext); r.success(null) }
             "connect" -> connect(str("ssid"), str("security"), c.argument<String>("password") ?: "", r)
             "connectSystem" -> connectSystem(str("ssid"), str("security"), c.argument<String>("password") ?: "", r)
             // Người dùng sẽ tự kết nối trong Cài đặt: nhớ mật khẩu để lưu khi vào được mạng.

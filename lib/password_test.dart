@@ -98,6 +98,7 @@ class _PasswordTestDialogState extends State<_PasswordTestDialog> {
     final pw = p?.password ?? '';
     final pwDone = p?.pwDone ?? 0;
     final pwTotal = p?.pwTotal ?? 0;
+    final skipped = p?.skipped ?? 0;
     // Thanh tiến độ chạy theo số mật khẩu (mượt hơn) khi đã biết tổng; chưa biết thì theo số mạng.
     final double? barValue = pwTotal > 0
         ? pwDone / pwTotal
@@ -119,6 +120,9 @@ class _PasswordTestDialogState extends State<_PasswordTestDialog> {
             Text(tr('Đã thử {0}/{1} mật khẩu', [pwDone, pwTotal]),
                 style: theme.textTheme.titleSmall),
           Text(tr('Tiến độ: {0}/{1} mạng', [done, total]), style: theme.textTheme.bodySmall),
+          if (skipped > 0)
+            Text(tr('Đã né {0} mật khẩu từng thử sai (tiết kiệm thời gian)', [skipped]),
+                style: theme.textTheme.bodySmall?.copyWith(color: Colors.green.shade700)),
           if (ssid.isNotEmpty) ...[
             const SizedBox(height: 8),
             _kv(context, tr('Đang thử mạng:'), ssid, null),

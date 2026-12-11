@@ -173,9 +173,10 @@ class PasswordTestResult {
 }
 
 /// Tiến độ của lần thử: đã xong [done]/[total] mạng, đang thử mạng [current] với mật khẩu [password];
-/// [pwDone]/[pwTotal] là số mật khẩu đã thử trên tổng số mật khẩu sẽ thử của cả lần quét.
+/// [pwDone]/[pwTotal] là số mật khẩu đã thử trên tổng số mật khẩu sẽ thử của cả lần quét;
+/// [skipped] là số mật khẩu được NÉ nhờ nhớ đã-thử-sai ở lần quét trước.
 class PasswordTestProgress {
-  final int done, total, pwDone, pwTotal;
+  final int done, total, pwDone, pwTotal, skipped;
   final String current, password;
   const PasswordTestProgress({
     required this.done,
@@ -184,6 +185,7 @@ class PasswordTestProgress {
     this.password = '',
     this.pwDone = 0,
     this.pwTotal = 0,
+    this.skipped = 0,
   });
 }
 
@@ -260,6 +262,14 @@ class Api {
 
   static Future<void> cancelPasswordTest() => _ch.invokeMethod('cancelTest');
 
+  /// Quên các mật khẩu đã thử-sai cho MỘT mạng, để lần quét sau thử lại từ đầu.
+  /// Trả về số mật khẩu đã quên.
+  static Future<int> clearPasswordCache(String ssid) async =>
+      await _ch.invokeMethod<int>('clearPwCache', {'ssid': ssid}) ?? 0;
+
+  /// Quên toàn bộ mật khẩu đã thử-sai của mọi mạng.
+  static Future<void> clearAllPasswordCache() => _ch.invokeMethod('clearAllPwCache');
+
   /// Shizuku (chỉ Android): notInstalled | notRunning | needPermission | ready | unsupported.
   static Future<String> shizukuStatus() async => await _ch.invokeMethod('shizukuStatus') ?? 'notInstalled';
   /// Mở app Shizuku, hoặc trang tải nếu chưa cài.
@@ -289,6 +299,7 @@ class Api {
             password: m['password'] as String? ?? '',
             pwDone: m['pwDone'] as int? ?? 0,
             pwTotal: m['pwTotal'] as int? ?? 0,
+            skipped: m['skipped'] as int? ?? 0,
           ),
         );
       });

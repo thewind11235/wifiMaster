@@ -410,6 +410,26 @@ const translations = <String, (String, String)>{
   'Đã thử {0}/{1}: {2}': ('Tested {0}/{1}: {2}', '{0}/{1} 테스트: {2}'),
   'Đã thử {0}/{1} mật khẩu': ('Tried {0}/{1} passwords', '{0}/{1} 비밀번호 시도'),
   'Tiến độ: {0}/{1} mạng': ('Progress: {0}/{1} networks', '진행: {0}/{1} 네트워크'),
+  'Đã né {0} mật khẩu từng thử sai (tiết kiệm thời gian)': (
+    'Skipped {0} passwords that failed before (saves time)',
+    '이전에 실패한 비밀번호 {0}개 건너뜀 (시간 절약)',
+  ),
+  'Quên mật khẩu đã thử sai (quét lại từ đầu)': (
+    'Forget failed passwords (rescan from scratch)',
+    '실패한 비밀번호 잊기 (처음부터 다시 검색)',
+  ),
+  'Xoá nhớ dò mật khẩu của riêng mạng này.': (
+    'Clears the password-scan memory for this network only.',
+    '이 네트워크의 비밀번호 검색 기록만 지웁니다.',
+  ),
+  'Chưa nhớ mật khẩu sai nào cho "{0}"': (
+    'No failed passwords remembered for "{0}"',
+    '"{0}"에 대해 기억된 실패 비밀번호가 없습니다',
+  ),
+  'Đã quên {0} mật khẩu từng thử sai cho "{1}". Lần sau sẽ thử lại.': (
+    'Forgot {0} previously failed passwords for "{1}". They will be retried next time.',
+    '"{1}"의 실패한 비밀번호 {0}개를 잊었습니다. 다음에 다시 시도합니다.',
+  ),
   'Đang thử mạng:': ('Trying network:', '시도 중인 네트워크:'),
   'Mật khẩu:': ('Password:', '비밀번호:'),
   'Đã tìm được ({0})': ('Found ({0})', '찾음 ({0})'),

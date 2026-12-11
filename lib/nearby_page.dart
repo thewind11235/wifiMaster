@@ -85,6 +85,42 @@ class _NearbyPageState extends State<NearbyPage> {
     if (matched > 0) toast(context, tr('Tìm thấy {0} mật khẩu đúng', [matched]));
   }
 
+  /// Nhấn giữ một mạng: cho quên các mật khẩu đã thử-sai của riêng mạng đó.
+  void _showNetworkMenu(String ssid) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.wifi),
+            title: Text(ssid, style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.restore),
+            title: Text(tr('Quên mật khẩu đã thử sai (quét lại từ đầu)')),
+            subtitle: Text(tr('Xoá nhớ dò mật khẩu của riêng mạng này.')),
+            onTap: () {
+              Navigator.pop(sheet);
+              _forgetCache(ssid);
+            },
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _forgetCache(String ssid) async {
+    final n = await Api.clearPasswordCache(ssid);
+    if (!mounted) return;
+    toast(
+      context,
+      n == 0
+          ? tr('Chưa nhớ mật khẩu sai nào cho "{0}"', [ssid])
+          : tr('Đã quên {0} mật khẩu từng thử sai cho "{1}". Lần sau sẽ thử lại.', [n, ssid]),
+    );
+  }
+
   Wifi? _saved(String ssid) {
     for (final w in widget.wifis) {
       if (w.ssid == ssid) return w;
@@ -297,6 +333,7 @@ class _NearbyPageState extends State<NearbyPage> {
         subtitle: Text(securityLabel(n.security), style: TextStyle(color: c.onSurfaceVariant)),
         trailing: n.needsPassword ? Icon(Icons.lock_outline, size: 18, color: c.onSurfaceVariant) : null,
         onTap: onTap,
+        onLongPress: () => _showNetworkMenu(n.ssid),
       );
     }
 
@@ -371,6 +408,7 @@ class _NearbyPageState extends State<NearbyPage> {
             ? Icon(Icons.lock_open, size: 20, color: accent)
             : Icon(Icons.check_circle_outline, size: 20, color: accent),
         onTap: onTap,
+        onLongPress: () => _showNetworkMenu(n.ssid),
       ),
     );
   }
