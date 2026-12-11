@@ -408,6 +408,11 @@ const translations = <String, (String, String)>{
   ),
   'Đang chuẩn bị…': ('Preparing…', '준비 중…'),
   'Đã thử {0}/{1}: {2}': ('Tested {0}/{1}: {2}', '{0}/{1} 테스트: {2}'),
+  'Đã thử {0}/{1} mật khẩu': ('Tried {0}/{1} passwords', '{0}/{1} 비밀번호 시도'),
+  'Tiến độ: {0}/{1} mạng': ('Progress: {0}/{1} networks', '진행: {0}/{1} 네트워크'),
+  'Đang thử mạng:': ('Trying network:', '시도 중인 네트워크:'),
+  'Mật khẩu:': ('Password:', '비밀번호:'),
+  'Đã tìm được ({0})': ('Found ({0})', '찾음 ({0})'),
   'Mật khẩu đúng': ('Correct passwords', '올바른 비밀번호'),
   '{0} mạng thử nhưng sai mật khẩu': ('{0} networks had wrong passwords', '{0}개 네트워크의 비밀번호가 틀렸습니다'),
   '{0} mạng máy không cho thử tự động': (

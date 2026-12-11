@@ -140,8 +140,14 @@ class MainActivity : FlutterActivity() {
             "scan" -> scan(r)
             "testPasswords" -> PasswordTester.run(
                 applicationContext,
-                onProgress = { done, total, current ->
-                    main.post { testSink?.success(mapOf("done" to done, "total" to total, "current" to current)) }
+                onProgress = { done, total, current, password, pwDone, pwTotal ->
+                    main.post {
+                        testSink?.success(mapOf("type" to "progress", "done" to done, "total" to total,
+                            "current" to current, "password" to password, "pwDone" to pwDone, "pwTotal" to pwTotal))
+                    }
+                },
+                onFound = { ssid, password ->
+                    main.post { testSink?.success(mapOf("type" to "found", "ssid" to ssid, "password" to password)) }
                 },
                 onDone = { results ->
                     main.post {

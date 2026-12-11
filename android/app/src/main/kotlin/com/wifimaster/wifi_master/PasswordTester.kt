@@ -50,7 +50,8 @@ object PasswordTester {
      */
     fun run(
         ctx: Context,
-        onProgress: (done: Int, total: Int, current: String) -> Unit,
+        onProgress: (done: Int, total: Int, current: String, password: String, pwDone: Int, pwTotal: Int) -> Unit,
+        onFound: (ssid: String, password: String) -> Unit,
         onDone: (List<Result>) -> Unit,
     ) = WifiMonitor.io.execute {
         if (running) { onDone(listOf(Result("", "", Status.ERROR, "busy"))); return@execute }
@@ -127,30 +128,41 @@ object PasswordTester {
             Log.i(TAG, "PT targets=${targets.size} current=${WifiMonitor.current}")
             if (targets.isEmpty()) { onDone(listOf(Result("", "", Status.SKIPPED, "no_candidate"))); return@execute }
 
-            // 3) Thử từng mạng; với mỗi mạng thử lần lượt mật khẩu suy từ tên rồi mật khẩu trong sổ.
+            // 3) Dựng trước DANH SÁCH mật khẩu sẽ thử cho từng mạng (suy từ tên + mật khẩu trong sổ,
+            //    bỏ các cặp đã thử-sai gần đây). Việc này không đụng tới sóng nên làm trước được, nhờ đó
+            //    biết TỔNG số mật khẩu để hiện "đã thử X/Y" cho người dùng theo dõi còn bao nhiêu.
+            val plan = LinkedHashMap<String, List<String>>()
+            for (ssid in targets) {
+                val allPws = LinkedHashSet<String>().apply { addAll(namePasswords(ssid)); addAll(loose) }
+                plan[ssid] = allPws.filter { pwKey(ssid, it) !in failed }
+            }
+            val totalPw = plan.values.sumOf { it.size }
+            var triedPw = 0
+
+            // 4) Thử từng mạng; với mỗi mạng thử lần lượt mật khẩu đã dựng ở trên.
             //    Khớp mạng nào thì lưu mật khẩu mạng đó và chuyển sang mạng tiếp theo.
             var savedAny = false
             for ((i, ssid) in targets.withIndex()) {
                 if (cancelled.get()) break
-                onProgress(i, targets.size, ssid)
-                val allPws = LinkedHashSet<String>().apply { addAll(namePasswords(ssid)); addAll(loose) }
-                // Bỏ các mật khẩu đã thử-sai gần đây cho chính mạng này.
-                val pws = allPws.filter { pwKey(ssid, it) !in failed }
+                val pws = plan[ssid] ?: emptyList()
+                onProgress(i, targets.size, ssid, "", triedPw, totalPw)
                 if (pws.isEmpty()) {
                     // Mọi mật khẩu đều đã thử-sai trong ngày → bỏ qua, không đụng tới sóng (nhanh).
-                    dbg.appendLine("--- skip '$ssid': ${allPws.size} mật khẩu đã thử-sai gần đây ---")
+                    dbg.appendLine("--- skip '$ssid': mật khẩu đã thử-sai gần đây ---")
                     results += Result(ssid, "", Status.WRONG)
                     continue
                 }
-                dbg.appendLine("--- try '$ssid' candidates=${pws.size}/${allPws.size} ---")
+                dbg.appendLine("--- try '$ssid' candidates=${pws.size} ---")
                 var outcome = Status.WRONG
                 var hitPw = ""
                 var tried = 0
                 for (pw in pws) {
                     if (cancelled.get()) break
                     tried++
+                    triedPw++
+                    onProgress(i, targets.size, ssid, pw, triedPw, totalPw)
                     val a = tryOne(wm, ssid, pw, authError)
-                    if (a == Attempt.MATCHED) { outcome = Status.MATCHED; hitPw = pw; break }
+                    if (a == Attempt.MATCHED) { outcome = Status.MATCHED; hitPw = pw; onFound(ssid, pw); break }
                     if (a == Attempt.UNSUPPORTED) { outcome = Status.UNSUPPORTED; break }
                     // Chỉ đánh dấu thất bại khi CHẮC CHẮN sai (bắt tay thất bại), không phải do tín hiệu
                     // yếu/hết giờ — tránh bỏ nhầm một mật khẩu đúng ở lần quét sau.
@@ -163,7 +175,7 @@ object PasswordTester {
                     runCatching { store.setPassword(ssid, hitPw) }.onSuccess { savedAny = true }
                 }
             }
-            onProgress(targets.size, targets.size, "")
+            onProgress(targets.size, targets.size, "", "", triedPw, totalPw)
             if (savedAny) WifiStore.notifyChange()
             runCatching { saveFailed(prefs, failed) } // ghi nhớ các lần sai để lần sau quét nhanh hơn
             onDone(results)

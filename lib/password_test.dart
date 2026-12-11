@@ -20,6 +20,7 @@ class _PasswordTestDialog extends StatefulWidget {
 
 class _PasswordTestDialogState extends State<_PasswordTestDialog> {
   PasswordTestProgress? _progress;
+  final List<PasswordTestFound> _found = [];
   List<PasswordTestResult>? _results;
   String? _error;
   bool _cancelling = false;
@@ -32,8 +33,12 @@ class _PasswordTestDialogState extends State<_PasswordTestDialog> {
   }
 
   Future<void> _start() async {
-    final sub = Api.passwordTestProgress.listen((p) {
-      if (mounted) setState(() => _progress = p);
+    final sub = Api.passwordTestEvents.listen((e) {
+      if (!mounted) return;
+      setState(() {
+        if (e.progress != null) _progress = e.progress;
+        if (e.found != null) _found.add(e.found!);
+      });
     });
     try {
       final r = await Api.testPasswords();
@@ -87,16 +92,72 @@ class _PasswordTestDialogState extends State<_PasswordTestDialog> {
     final p = _progress;
     final total = p?.total ?? 0;
     final done = p?.done ?? 0;
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(_cancelling
-          ? tr('Đang dừng, giữ lại các mạng đã thử xong…')
-          : tr('Đang thử mật khẩu cho các mạng đang thấy…')),
-      const SizedBox(height: 16),
-      LinearProgressIndicator(value: total == 0 ? null : done / total),
-      const SizedBox(height: 8),
-      Text(
-        total == 0 ? tr('Đang chuẩn bị…') : tr('Đã thử {0}/{1}: {2}', [done, total, p?.current ?? '']),
-        style: Theme.of(context).textTheme.bodySmall,
+    final theme = Theme.of(context);
+    final mono = const TextStyle(fontFamily: 'monospace');
+    final ssid = p?.current ?? '';
+    final pw = p?.password ?? '';
+    final pwDone = p?.pwDone ?? 0;
+    final pwTotal = p?.pwTotal ?? 0;
+    // Thanh tiến độ chạy theo số mật khẩu (mượt hơn) khi đã biết tổng; chưa biết thì theo số mạng.
+    final double? barValue = pwTotal > 0
+        ? pwDone / pwTotal
+        : total == 0
+            ? null
+            : done / total;
+    return SingleChildScrollView(
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_cancelling
+            ? tr('Đang dừng, giữ lại các mạng đã thử xong…')
+            : tr('Đang thử mật khẩu cho các mạng đang thấy…')),
+        const SizedBox(height: 16),
+        LinearProgressIndicator(value: barValue),
+        const SizedBox(height: 12),
+        if (total == 0)
+          Text(tr('Đang chuẩn bị…'), style: theme.textTheme.bodySmall)
+        else ...[
+          if (pwTotal > 0)
+            Text(tr('Đã thử {0}/{1} mật khẩu', [pwDone, pwTotal]),
+                style: theme.textTheme.titleSmall),
+          Text(tr('Tiến độ: {0}/{1} mạng', [done, total]), style: theme.textTheme.bodySmall),
+          if (ssid.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _kv(context, tr('Đang thử mạng:'), ssid, null),
+            const SizedBox(height: 4),
+            _kv(context, tr('Mật khẩu:'), pw.isEmpty ? '…' : pw, mono),
+          ],
+        ],
+        if (_found.isNotEmpty) ...[
+          const Divider(height: 24),
+          Text(tr('Đã tìm được ({0})', [_found.length]),
+              style: theme.textTheme.titleSmall?.copyWith(color: Colors.green.shade600)),
+          const SizedBox(height: 4),
+          for (final f in _found)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.check_circle, size: 18, color: Colors.green.shade600),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(f.ssid, style: theme.textTheme.bodyMedium),
+                    Text(f.password, style: mono),
+                  ]),
+                ),
+              ]),
+            ),
+        ],
+      ]),
+    );
+  }
+
+  // Một dòng "nhãn: giá trị" cho phần đang thử, nhãn nhỏ xám, giá trị nổi bật.
+  Widget _kv(BuildContext context, String label, String value, TextStyle? valueStyle) {
+    final theme = Theme.of(context);
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: theme.textTheme.bodySmall),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text(value, style: (valueStyle ?? theme.textTheme.bodyMedium)?.copyWith()),
       ),
     ]);
   }

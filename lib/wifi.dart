@@ -172,11 +172,32 @@ class PasswordTestResult {
   bool get unsupported => status == 'unsupported';
 }
 
-/// Tiến độ của lần thử: đã xong [done]/[total], đang thử [current].
+/// Tiến độ của lần thử: đã xong [done]/[total] mạng, đang thử mạng [current] với mật khẩu [password];
+/// [pwDone]/[pwTotal] là số mật khẩu đã thử trên tổng số mật khẩu sẽ thử của cả lần quét.
 class PasswordTestProgress {
-  final int done, total;
-  final String current;
-  const PasswordTestProgress({required this.done, required this.total, required this.current});
+  final int done, total, pwDone, pwTotal;
+  final String current, password;
+  const PasswordTestProgress({
+    required this.done,
+    required this.total,
+    required this.current,
+    this.password = '',
+    this.pwDone = 0,
+    this.pwTotal = 0,
+  });
+}
+
+/// Một mạng vừa được dò ra mật khẩu trong lúc quét (báo ngay khi khớp).
+class PasswordTestFound {
+  final String ssid, password;
+  const PasswordTestFound({required this.ssid, required this.password});
+}
+
+/// Một sự kiện trên luồng quét: hoặc tiến độ, hoặc một mạng vừa tìm được.
+class PasswordTestEvent {
+  final PasswordTestProgress? progress;
+  final PasswordTestFound? found;
+  const PasswordTestEvent({this.progress, this.found});
 }
 
 /// Cầu nối tới code native (Kotlin / Swift).
@@ -249,11 +270,28 @@ class Api {
   static Future<int> shizukuSync() async => await _ch.invokeMethod('shizukuSync') ?? 0;
 
   /// Tiến độ lần thử mật khẩu, phát từ phía native.
-  static Stream<PasswordTestProgress> get passwordTestProgress => _testProgress.map((e) => PasswordTestProgress(
-        done: (e as Map)['done'] as int? ?? 0,
-        total: e['total'] as int? ?? 0,
-        current: e['current'] as String? ?? '',
-      ));
+  /// Luồng sự kiện quét: mỗi phần tử là tiến độ (đang thử mật khẩu nào) hoặc một mạng vừa tìm được.
+  static Stream<PasswordTestEvent> get passwordTestEvents => _testProgress.map((e) {
+        final m = e as Map;
+        if (m['type'] == 'found') {
+          return PasswordTestEvent(
+            found: PasswordTestFound(
+              ssid: m['ssid'] as String? ?? '',
+              password: m['password'] as String? ?? '',
+            ),
+          );
+        }
+        return PasswordTestEvent(
+          progress: PasswordTestProgress(
+            done: m['done'] as int? ?? 0,
+            total: m['total'] as int? ?? 0,
+            current: m['current'] as String? ?? '',
+            password: m['password'] as String? ?? '',
+            pwDone: m['pwDone'] as int? ?? 0,
+            pwTotal: m['pwTotal'] as int? ?? 0,
+          ),
+        );
+      });
   static Future<void> setMonitor(bool on) => _ch.invokeMethod('setMonitor', {'on': on});
   static Future<void> openMap(Wifi w) =>
       _ch.invokeMethod('openMap', {'lat': w.lat, 'lng': w.lng, 'label': w.ssid});
