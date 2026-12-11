@@ -219,7 +219,7 @@ void main() {
       );
     }));
     final n = await api.share('good', ssid: 'Cafe', password: 'pass1234', security: 'WPA2', lat: 21.0, lng: 105.8);
-    expect(sent.url.path, '/networks');
+    expect(sent.url.path, '/api/networks');
     expect(jsonDecode(sent.body), {'ssid': 'Cafe', 'password': 'pass1234', 'security': 'WPA2', 'lat': 21.0, 'lng': 105.8});
     expect((n.id, n.successCount, n.mine), (7, 2, true));
     expect(

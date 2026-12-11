@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 /// Base URL of the wifiMaster backend (Cloudflare Tunnel → Docker on the Mac).
-const String kBackendBaseUrl = 'https://api.wifimaster.npycorp.com';
+/// A path, not api.wifimaster.npycorp.com: Cloudflare's free certificate only
+/// covers one subdomain level (*.npycorp.com).
+const String kBackendBaseUrl = 'https://wifimaster.npycorp.com/api';
 
 /// Web OAuth client ID from Google Cloud Console, used as the Google
 /// Sign-In `serverClientId` so the ID token's audience matches the backend.
