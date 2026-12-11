@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'community_sheet.dart';
 import 'history_page.dart';
 import 'l10n.dart';
 import 'places.dart';
 import 'route_bar.dart';
 import 'routes.dart';
+import 'sharing.dart';
 import 'wifi.dart';
 import 'wifi_map.dart';
 import 'wifi_qr.dart';
@@ -57,6 +59,7 @@ class _MapPageState extends State<MapPage> {
   void initState() {
     super.initState();
     _loadPreferred();
+    community.addListener(_onCommunity);
     _seenTargetSeq = widget.targetSeq;
     // Mở từ Lịch sử kèm điểm cần đến: chọn và chỉ đường sau khung hình đầu.
     final t = widget.target;
@@ -92,10 +95,28 @@ class _MapPageState extends State<MapPage> {
   @override
   void dispose() {
     _creditTimer?.cancel();
+    community.removeListener(_onCommunity);
     super.dispose();
   }
 
-  List<Wifi> _usable() => [for (final w in widget.wifis) if (w.hasLocation) w];
+  /// Wi-Fi trong lịch sử có vị trí, cộng với mạng cộng đồng chia sẻ (bỏ mạng máy đã có).
+  List<Wifi> _usable() => [
+    for (final w in widget.wifis) if (w.hasLocation) w,
+    ...communityWifis(community.value, widget.wifis),
+  ];
+
+  void _onCommunity() {
+    if (!mounted) return;
+    setState(() {
+      _points = _usable();
+      // Mạng đang chọn vừa bị ẩn (báo cáo): bỏ chọn.
+      if (_selected case final s? when s.shared != null && !_points.any((w) => w.shared?.id == s.shared!.id)) {
+        _selected = null;
+        _routeSeq++;
+        _paths = {};
+      }
+    });
+  }
 
   Future<void> _loadPreferred() async {
     try {
@@ -135,7 +156,8 @@ class _MapPageState extends State<MapPage> {
     }
     if (!mounted || seq != _routeSeq) return;
     try {
-      if (found == null && wifi.address == null) found = await Api.address(wifi).timeout(const Duration(seconds: 20));
+      // Mạng cộng đồng không có trong máy: không lưu địa chỉ vào lịch sử.
+      if (found == null && wifi.address == null && wifi.shared == null) found = await Api.address(wifi).timeout(const Duration(seconds: 20));
     } catch (_) {
       // Mất mạng hoặc máy không hỗ trợ: thanh bên dưới báo không tìm được.
     }
@@ -173,11 +195,12 @@ class _MapPageState extends State<MapPage> {
                 final w = sorted[i];
                 return ListTile(
                   selected: identical(w, _selected),
-                  leading: const Icon(Icons.wifi_rounded),
+                  leading: Icon(w.shared != null ? Icons.public : Icons.wifi_rounded),
                   title: Text(w.ssid, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(mine(w)
                       ? tr('Đang kết nối')
                       : [
+                          if (w.shared != null) tr('Cộng đồng chia sẻ'),
                           securityLabel(w.security),
                           if (w.updated case final t?)
                             tr('Cập nhật {0}', [MaterialLocalizations.of(c).formatShortDate(t)]),
@@ -241,7 +264,7 @@ class _MapPageState extends State<MapPage> {
     isScrollControlled: true,
     builder: (c) => SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-      child: WifiCard(
+      child: wifi.shared != null ? CommunityCard(wifi: wifi) : WifiCard(
         wifi: wifi,
         connected: wifi.ssid == widget.current,
         here: widget.here,
@@ -267,6 +290,7 @@ class _MapPageState extends State<MapPage> {
           },
           onSelect: _pick,
           onEmptyTap: _clear,
+          onArea: (a) => unawaited(loadArea(a)),
         )),
       ),
       if (_points.isEmpty)

@@ -16,8 +16,8 @@ String wifiQr(String ssid, String security, String? password) {
 
 /// Hiện mã QR để người khác quét vào mạng.
 Future<void> showWifiQr(BuildContext context, Wifi w) async {
-  String? password;
-  if (w.hasPassword) {
+  String? password = w.shared?.password;
+  if (w.hasPassword && password == null) {
     try {
       password = await Api.password(w.ssid);
     } on PlatformException {

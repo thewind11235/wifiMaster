@@ -24,6 +24,8 @@ Future<void> refreshShared() async {
   final t = authToken;
   if (t == null || !authState.value.signedIn) {
     myShared.value = const {};
+    community.value = const [];
+    _loaded = null;
     return;
   }
   try {
@@ -89,4 +91,94 @@ Future<bool> unshareWifi(String ssid) async {
   }
   myShared.value = {...myShared.value}..remove(ssid);
   return true;
+}
+
+/// Mạng cộng đồng chia sẻ trong những vùng đã xem trên bản đồ.
+final ValueNotifier<List<SharedNetwork>> community = ValueNotifier(const []);
+
+/// Vùng rộng hơn thế này (độ) thì không tải: quá nhiều điểm, ghim cũng không đọc được.
+const maxAreaSpan = 1.0;
+const _fresh = Duration(minutes: 2);
+const _maxCached = 3000;
+
+final Map<int, SharedNetwork> _cache = {};
+({Area area, DateTime at})? _loaded;
+int _areaSeq = 0;
+
+bool _inside(Area a, Area b) => a.s >= b.s && a.n <= b.n && a.w >= b.w && a.e <= b.e;
+
+/// Nới vùng ra mỗi bên một nửa, để kéo bản đồ một chút không phải tải lại.
+Area grow(Area a) {
+  final dy = (a.n - a.s) / 2, dx = (a.e - a.w) / 2;
+  return (s: a.s - dy, w: a.w - dx, n: a.n + dy, e: a.e + dx);
+}
+
+/// Có cần tải vùng [view] không: chưa đăng nhập, quá rộng, hoặc vừa tải vùng bao nó thì thôi.
+bool needsArea(Area view, {DateTime? now, ({Area area, DateTime at})? loaded}) {
+  if (view.n - view.s > maxAreaSpan || view.e - view.w > maxAreaSpan) return false;
+  final l = loaded;
+  if (l == null) return true;
+  return !_inside(view, l.area) || (now ?? DateTime.now()).difference(l.at) > _fresh;
+}
+
+/// Tải mạng cộng đồng cho vùng đang xem (gọi khi bản đồ dừng di chuyển).
+Future<void> loadArea(Area view) async {
+  final t = authToken;
+  if (t == null || !needsArea(view, loaded: _loaded)) return;
+  final area = grow(view);
+  final seq = ++_areaSeq;
+  try {
+    final list = await _backend.inBox(t, area.s, area.w, area.n, area.e);
+    if (seq != _areaSeq) return; // vùng mới hơn đang tải
+    _loaded = (area: area, at: DateTime.now());
+    if (_cache.length > _maxCached) _cache.clear();
+    // Bỏ các điểm cũ trong vùng (có thể đã bị ẩn/xoá), rồi thêm kết quả mới.
+    _cache.removeWhere((_, n) => n.lat != null && n.lng != null && _inside((s: n.lat!, w: n.lng!, n: n.lat!, e: n.lng!), area));
+    for (final n in list) {
+      _cache[n.id] = n;
+    }
+    community.value = List.unmodifiable(_cache.values);
+  } on BackendException catch (e) {
+    if (e.unauthorized) await signOut();
+  } catch (_) {
+    // Mất mạng: giữ điểm cũ, lần dừng bản đồ sau thử lại.
+  }
+}
+
+/// Bỏ một mạng khỏi bản đồ ngay (sau khi báo cáo).
+void dropCommunity(int id) {
+  if (_cache.remove(id) != null) community.value = List.unmodifiable(_cache.values);
+}
+
+/// Mạng cộng đồng để hiện trên bản đồ, bỏ những mạng máy đã có trong lịch sử.
+List<Wifi> communityWifis(List<SharedNetwork> all, Iterable<Wifi> local) {
+  final known = {for (final w in local) w.ssid};
+  return [
+    for (final n in all)
+      if (n.lat != null && n.lng != null && !known.contains(n.ssid)) Wifi.community(n),
+  ];
+}
+
+/// Người dùng vào được bằng mật khẩu chia sẻ: tăng độ tin cậy.
+Future<void> confirmShared(int id) async {
+  final t = authToken;
+  if (t == null) return;
+  try {
+    await _backend.confirm(t, id);
+  } catch (_) {
+    // Không quan trọng: lần sau người khác xác nhận.
+  }
+}
+
+/// Báo mạng sai mật khẩu / không nên công khai; true nếu gửi được.
+Future<bool> reportShared(int id, String reason) async {
+  final t = authToken;
+  if (t == null) return false;
+  try {
+    await _backend.report(t, id, reason);
+    dropCommunity(id);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }

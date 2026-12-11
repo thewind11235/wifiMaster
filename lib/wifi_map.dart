@@ -29,6 +29,9 @@ class MapView {
   final ValueChanged<List<Wifi>> onSelect;
   final VoidCallback onEmptyTap;
 
+  /// Bản đồ dừng di chuyển: vùng đang nhìn thấy.
+  final ValueChanged<Area>? onArea;
+
   const MapView({
     required this.points,
     required this.current,
@@ -38,6 +41,7 @@ class MapView {
     required this.onReady,
     required this.onSelect,
     required this.onEmptyTap,
+    this.onArea,
   });
 }
 
@@ -52,7 +56,11 @@ Map<String, dynamic> wifiGeoJson(List<Wifi> points, String? current) => {
   'type': 'FeatureCollection',
   'features': [
     for (final (i, w) in points.indexed)
-      _point((lat: w.lat!, lng: w.lng!), {'i': i, 'mine': current != null && w.ssid == current ? 1 : 0}),
+      _point((lat: w.lat!, lng: w.lng!), {
+        'i': i,
+        'mine': current != null && w.ssid == current ? 1 : 0,
+        'shared': w.shared != null ? 1 : 0,
+      }),
   ],
 };
 
@@ -174,6 +182,20 @@ class _WifiMapState extends State<WifiMap> implements MapHandle {
     _pushHere();
     _pushSelected();
     _pushRoute();
+    unawaited(_reportArea());
+  }
+
+  /// Báo vùng đang nhìn thấy cho trang bản đồ (để tải Wi-Fi cộng đồng).
+  Future<void> _reportArea() async {
+    final map = _map, cb = _v.onArea;
+    if (map == null || cb == null || !_ready) return;
+    try {
+      final b = await map.getVisibleRegion();
+      if (!mounted) return;
+      cb((s: b.southwest.latitude, w: b.southwest.longitude, n: b.northeast.latitude, e: b.northeast.longitude));
+    } on PlatformException catch (e) {
+      debugPrint('map region: ${e.message}');
+    }
   }
 
   Future<void> _push(String source, Map<String, dynamic> data) async {
@@ -284,11 +306,12 @@ class _WifiMapState extends State<WifiMap> implements MapHandle {
   // Ảnh ghim vẽ một lần mỗi style; sau đó GPU dùng lại cho mọi điểm.
   Future<void> _addImages(MapLibreMapController map) async {
     Color color(String k) => Color(0xFF000000 | int.parse((_palette[k] as String).substring(1), radix: 16));
-    final wifi = color('wifi'), mine = color('wifiMine'), chosen = color('wifiSelected');
+    final wifi = color('wifi'), mine = color('wifiMine'), chosen = color('wifiSelected'), shared = color('wifiShared');
     const dark = Color(0xFF1F2937);
     for (final (name, size, paint) in <(String, Size, void Function(Canvas))>[
       ('pin', const Size(26, 32), (c) => _pin(c, 26, 32, wifi, Colors.white)),
       ('pin-mine', const Size(26, 32), (c) => _pin(c, 26, 32, mine, dark)),
+      ('pin-shared', const Size(26, 32), (c) => _pin(c, 26, 32, shared, Colors.white)),
       ('pin-selected', const Size(40, 50), (c) => _pin(c, 40, 50, chosen, Colors.white)),
       ('bubble', const Size(34, 34), (c) => _bubble(c, wifi)),
       ('bubble-mine', const Size(34, 34), (c) => _bubble(c, mine)),
@@ -362,6 +385,8 @@ class _WifiMapState extends State<WifiMap> implements MapHandle {
         if (r == CameraMoveReason.gesture) _centered = true;
       },
       onMapClick: _onTap,
+      trackCameraPosition: true,
+      onCameraIdle: () => unawaited(_reportArea()),
     );
   }
 }

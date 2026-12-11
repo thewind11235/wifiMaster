@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 
+import 'backend.dart';
 import 'l10n.dart';
 
 class Wifi {
@@ -10,6 +11,9 @@ class Wifi {
   final DateTime? connected, located;
   final double? lat, lng, accuracy;
   final String? address;
+
+  /// Khác null: mạng người dùng khác chia sẻ lên bản đồ chung, không nằm trong lịch sử của máy.
+  final SharedNetwork? shared;
 
   Wifi.from(Map m)
     : ssid = m['ssid'],
@@ -22,7 +26,20 @@ class Wifi {
       lat = (m['lat'] as num?)?.toDouble(),
       lng = (m['lng'] as num?)?.toDouble(),
       accuracy = (m['accuracy'] as num?)?.toDouble(),
-      address = m['address'];
+      address = m['address'],
+      shared = null;
+
+  Wifi.community(SharedNetwork n)
+    : ssid = n.ssid,
+      security = n.security ?? '',
+      hasPassword = n.password.isNotEmpty,
+      connected = null,
+      located = n.updatedAt,
+      lat = n.lat,
+      lng = n.lng,
+      accuracy = null,
+      address = null,
+      shared = n;
 
   /// Vào được ngay: đã có mật khẩu, hoặc là mạng mở.
   bool get usable => hasPassword || security == 'OPEN' || security == 'OWE';
@@ -100,6 +117,9 @@ String securityLabel(String s) => switch (s) {
 }
 
 typedef Position = ({double lat, double lng});
+
+/// Vùng bản đồ: nam, tây, bắc, đông (độ).
+typedef Area = ({double s, double w, double n, double e});
 
 /// Khoảng cách đường chim bay (công thức haversine), tính bằng mét.
 double distanceMeters(Position a, Position b) {

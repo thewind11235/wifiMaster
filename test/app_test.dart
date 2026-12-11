@@ -368,6 +368,61 @@ void main() {
     expect(navTo?.ssid, 'Nha'); // gọi điều hướng trong app, không mở bản đồ ngoài
   });
 
+  test('cộng đồng: chỉ tải vùng mới, không tải vùng quá rộng, bỏ mạng đã có', () {
+    const view = (s: 21.0, w: 105.8, n: 21.02, e: 105.82);
+    expect(needsArea(view), true);
+    expect(needsArea((s: 20.0, w: 105.0, n: 21.5, e: 105.5)), false); // rộng hơn 1 độ
+    final g = grow(view);
+    expect(g.s, closeTo(20.99, 1e-9));
+    expect(g.n, closeTo(21.03, 1e-9));
+    final now = DateTime(2026, 12, 11, 10);
+    final loaded = (area: g, at: now);
+    expect(needsArea(view, now: now.add(const Duration(seconds: 30)), loaded: loaded), false); // vừa tải
+    expect(needsArea(view, now: now.add(const Duration(minutes: 3)), loaded: loaded), true); // đã cũ
+    expect(needsArea((s: 21.05, w: 105.8, n: 21.07, e: 105.82), now: now, loaded: loaded), true); // ra ngoài vùng
+
+    SharedNetwork n(int id, String ssid) => SharedNetwork(
+        id: id, ssid: ssid, password: 'pass1234', security: 'WPA2', lat: 21.01, lng: 105.81,
+        successCount: 1, updatedAt: now, mine: false);
+    final local = [Wifi.from({'ssid': 'Nha', 'lat': 21.0, 'lng': 105.8})];
+    final list = communityWifis([n(1, 'Nha'), n(2, 'Cafe')], local);
+    expect([for (final w in list) w.ssid], ['Cafe']);
+    expect(list.single.shared!.id, 2);
+    final geo = wifiGeoJson([...local, ...list], null)['features'] as List;
+    expect([for (final f in geo) f['properties']['shared']], [0, 1]);
+  });
+
+  testWidgets('bản đồ: hiện mạng cộng đồng, chi tiết có mật khẩu và nút báo cáo', (t) async {
+    final map = FakeMap();
+    community.value = [
+      SharedNetwork(id: 9, ssid: 'Cafe', password: 'pass1234', security: 'WPA2', lat: 21.01, lng: 105.81,
+          successCount: 3, updatedAt: DateTime(2026, 12, 11), mine: false),
+    ];
+    addTearDown(() => community.value = const []);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: MapPage(
+      wifis: [Wifi.from({'ssid': 'Nha', 'lat': 21.0, 'lng': 105.8, 'hasPassword': true, 'security': 'WPA2'})],
+      current: null, here: (lat: 21, lng: 105.8), map: map.call,
+    ))));
+    await t.pumpAndSettle();
+    expect([for (final w in map.view.points) w.ssid], ['Nha', 'Cafe']);
+    expect(map.view.onArea, isNotNull);
+    map.view.onSelect([map.view.points[1]]);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Chi tiết'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('3 người đã vào được'), findsOneWidget);
+    expect(find.text('pass1234'), findsNothing); // ẩn mật khẩu đến khi bấm hiện
+    await t.tap(find.byTooltip('Hiện mật khẩu'));
+    await t.pump();
+    expect(find.text('pass1234'), findsOneWidget);
+    expect(find.text('Báo cáo'), findsOneWidget);
+    // Mạng bị ẩn sau báo cáo: biến khỏi bản đồ và bỏ chọn.
+    community.value = const [];
+    await t.pumpAndSettle();
+    expect(map.view.points.length, 1);
+    expect(map.view.selected, isNull);
+  });
+
   testWidgets('bản đồ: mở kèm điểm cần đến thì tự chỉ đường', (t) async {
     final map = FakeMap();
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {

@@ -17,7 +17,8 @@
     "routeCasing": "#FFFFFF",
     "wifi": "#008577",
     "wifiMine": "#FFB020",
-    "wifiSelected": "#E8453C"
+    "wifiSelected": "#E8453C",
+    "wifiShared": "#6D5BD0"
   },
   "dark": {
     "land": "#1C2027",
@@ -37,6 +38,7 @@
     "routeCasing": "#FFFFFF",
     "wifi": "#14A08F",
     "wifiMine": "#FFB020",
-    "wifiSelected": "#FF6157"
+    "wifiSelected": "#FF6157",
+    "wifiShared": "#9D8CFF"
   }
 }

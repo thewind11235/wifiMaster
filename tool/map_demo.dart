@@ -2,7 +2,9 @@
 //   flutter build apk --release --target-platform android-arm64 -t tool/map_demo.dart --android-project-arg demo=true
 import 'package:flutter/material.dart';
 import 'package:wifi_master/l10n.dart';
+import 'package:wifi_master/backend.dart';
 import 'package:wifi_master/map_page.dart';
+import 'package:wifi_master/sharing.dart';
 import 'package:wifi_master/wifi.dart';
 import 'package:wifi_master/wifi_map.dart';
 
@@ -20,6 +22,15 @@ Future<void> main() async {
         'ssid': s, 'security': 'WPA2', 'hasPassword': true, 'lat': 21.0282 + i * 0.00002, 'lng': 105.8300,
         'located': DateTime.now().millisecondsSinceEpoch,
       }),
+  ];
+  // Mạng cộng đồng giả (ghim màu tím), quanh chỗ đứng.
+  community.value = [
+    for (final (i, s) in ['Cafe Cong Dong', 'Thu vien', 'Tiem banh'].indexed)
+      SharedNetwork(
+        id: i + 1, ssid: s, password: 'demo${i}pass', security: 'WPA2',
+        lat: 21.0270 - i * 0.0006, lng: 105.8290 + i * 0.0007,
+        successCount: i + 1, updatedAt: DateTime.now(), mine: false,
+      ),
   ];
   // Mật khẩu giả để thử mã QR.
   await Api.setPassword('Quán Cà Phê', 'demo;12345');
