@@ -919,7 +919,7 @@ void main() {
     });
     await t.pumpWidget(const MaterialApp(home: PasswordsPage()));
     await t.pumpAndSettle();
-    expect(find.text('Mật khẩu thông dụng'), findsOneWidget);
+    expect(find.text('Mật khẩu thông dụng (${commonPasswords.length})'), findsOneWidget);
     expect(find.text(commonPasswords.first), findsOneWidget);
     expect(find.byTooltip('Lưu cho mạng'), findsNothing);
     await t.tap(find.text(commonPasswords.first));
@@ -943,7 +943,7 @@ void main() {
     );
     await t.pumpWidget(MaterialApp(home: Scaffold(body: NearbyPage(status: status, wifis: const [], active: true))));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Thử mật khẩu trong sổ'));
+    await t.tap(find.widgetWithText(OutlinedButton, 'Thử mật khẩu trong sổ'));
     await t.pumpAndSettle();
     expect(find.text('Mật khẩu đúng'), findsOneWidget);
     expect(find.text('Nha'), findsOneWidget);
@@ -975,7 +975,7 @@ void main() {
     );
     await t.pumpWidget(MaterialApp(home: Scaffold(body: NearbyPage(status: status, wifis: const [], active: true))));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Thử mật khẩu trong sổ'));
+    await t.tap(find.widgetWithText(OutlinedButton, 'Thử mật khẩu trong sổ'));
     await t.pump();
     // Đang chạy: có nút Dừng, chưa có kết quả.
     expect(find.text('Dừng'), findsOneWidget);

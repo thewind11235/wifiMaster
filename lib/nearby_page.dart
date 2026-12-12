@@ -248,35 +248,38 @@ class _NearbyPageState extends State<NearbyPage> {
         padding: const EdgeInsets.only(bottom: 16),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 12, 4),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(
-                    ranked == null
-                        ? tr('Đang quét…')
-                        : ranked.length == 1
-                        ? tr('1 mạng quanh đây')
-                        : tr('{0} mạng quanh đây', [ranked.length]),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                ranked == null
+                    ? tr('Đang quét…')
+                    : ranked.length == 1
+                    ? tr('1 mạng quanh đây')
+                    : tr('{0} mạng quanh đây', [ranked.length]),
+              ),
+              if (knownCount > 0)
+                Text(
+                  knownCount == 1 ? tr('1 mạng đã biết') : tr('{0} mạng đã biết', [knownCount]),
+                  style: small,
+                ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: _busy || _smartScanning ? null : _smartScan,
+                    icon: _smartScanning
+                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.auto_awesome, size: 20),
+                    label: Text(_smartScanning ? tr('Đang quét…') : tr('Quét thông minh')),
                   ),
-                  if (knownCount > 0)
-                    Text(
-                      knownCount == 1 ? tr('1 mạng đã biết') : tr('{0} mạng đã biết', [knownCount]),
-                      style: small,
-                    ),
-                ]),
-              ),
-              IconButton(
-                tooltip: tr('Thử mật khẩu trong sổ'),
-                icon: const Icon(Icons.key_rounded),
-                onPressed: _busy || _smartScanning ? null : _testPasswords,
-              ),
-              FilledButton.tonalIcon(
-                onPressed: _busy || _smartScanning ? null : _smartScan,
-                icon: _smartScanning
-                    ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.auto_awesome, size: 18),
-                label: Text(_smartScanning ? tr('Đang quét…') : tr('Quét thông minh')),
+                  OutlinedButton.icon(
+                    onPressed: _busy || _smartScanning ? null : _testPasswords,
+                    icon: const Icon(Icons.key_rounded, size: 20),
+                    label: Text(tr('Thử mật khẩu trong sổ')),
+                  ),
+                ],
               ),
             ]),
           ),

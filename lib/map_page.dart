@@ -264,7 +264,7 @@ class _MapPageState extends State<MapPage> {
     isScrollControlled: true,
     builder: (c) => SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-      child: wifi.shared != null ? CommunityCard(wifi: wifi) : WifiCard(
+      child: wifi.shared != null ? CommunityCard(wifi: wifi, here: widget.here) : WifiCard(
         wifi: wifi,
         connected: wifi.ssid == widget.current,
         here: widget.here,

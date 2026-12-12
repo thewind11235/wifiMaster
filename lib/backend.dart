@@ -56,10 +56,17 @@ class SharedNetwork {
   final String? security;
   final double? lat, lng;
   final int successCount;
+  final int upvotes, downvotes;
   final DateTime updatedAt;
+
+  /// When someone last connected successfully (null if never recorded).
+  final DateTime? lastConnectedAt;
 
   /// The current user shares / vouches for it.
   final bool mine;
+
+  /// This user's quality vote: 1 (up), -1 (down), 0 (none).
+  final int myVote;
 
   const SharedNetwork({
     required this.id,
@@ -69,9 +76,39 @@ class SharedNetwork {
     this.lat,
     this.lng,
     required this.successCount,
+    this.upvotes = 0,
+    this.downvotes = 0,
     required this.updatedAt,
+    this.lastConnectedAt,
     required this.mine,
+    this.myVote = 0,
   });
+
+  /// Net quality score shown on the map.
+  int get score => upvotes - downvotes;
+
+  SharedNetwork copyWith({
+    double? lat,
+    double? lng,
+    int? upvotes,
+    int? downvotes,
+    DateTime? lastConnectedAt,
+    int? myVote,
+  }) => SharedNetwork(
+    id: id,
+    ssid: ssid,
+    password: password,
+    security: security,
+    lat: lat ?? this.lat,
+    lng: lng ?? this.lng,
+    successCount: successCount,
+    upvotes: upvotes ?? this.upvotes,
+    downvotes: downvotes ?? this.downvotes,
+    updatedAt: updatedAt,
+    lastConnectedAt: lastConnectedAt ?? this.lastConnectedAt,
+    mine: mine,
+    myVote: myVote ?? this.myVote,
+  );
 
   factory SharedNetwork.fromJson(Map<String, dynamic> j) => SharedNetwork(
     id: (j['id'] as num).toInt(),
@@ -81,8 +118,12 @@ class SharedNetwork {
     lat: (j['lat'] as num?)?.toDouble(),
     lng: (j['lng'] as num?)?.toDouble(),
     successCount: (j['successCount'] as num?)?.toInt() ?? 1,
+    upvotes: (j['upvotes'] as num?)?.toInt() ?? 0,
+    downvotes: (j['downvotes'] as num?)?.toInt() ?? 0,
     updatedAt: DateTime.tryParse(j['updatedAt'] as String? ?? '') ?? DateTime.now(),
+    lastConnectedAt: DateTime.tryParse(j['lastConnectedAt'] as String? ?? ''),
     mine: j['mine'] == true,
+    myVote: (j['myVote'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -162,8 +203,26 @@ class BackendApi {
     return [for (final m in _decode(r) as List) SharedNetwork.fromJson(m as Map<String, dynamic>)];
   }
 
-  Future<void> confirm(String token, int id) async =>
-      _decode(await _client.post(Uri.parse('$kBackendBaseUrl/networks/$id/confirm'), headers: _auth(token)));
+  /// "I connected too." [lat]/[lng], when given, record where it was last used
+  /// (updates the point's position and last-connected time).
+  Future<void> confirm(String token, int id, {double? lat, double? lng}) async {
+    final loc = lat != null && lng != null;
+    _decode(await _client.post(
+      Uri.parse('$kBackendBaseUrl/networks/$id/confirm'),
+      headers: _auth(token, json: loc),
+      body: loc ? jsonEncode({'lat': lat, 'lng': lng}) : null,
+    ));
+  }
+
+  /// Up/down vote a network's quality. [value] is 1, -1 or 0 (clear).
+  Future<SharedNetwork> vote(String token, int id, int value) async {
+    final r = await _client.post(
+      Uri.parse('$kBackendBaseUrl/networks/$id/vote'),
+      headers: _auth(token, json: true),
+      body: jsonEncode({'value': value}),
+    );
+    return SharedNetwork.fromJson(_decode(r) as Map<String, dynamic>);
+  }
 
   Future<void> report(String token, int id, String reason) async => _decode(await _client.post(
     Uri.parse('$kBackendBaseUrl/networks/$id/report'),

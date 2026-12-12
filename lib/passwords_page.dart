@@ -103,7 +103,17 @@ class _PasswordsPageState extends State<PasswordsPage> {
                       ),
                     ),
                   ),
-                  _header(tr('Đã lưu')),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Text(
+                      tr('Tổng cộng {0} mật khẩu mẫu', [custom.length + commonPasswords.length]),
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                  _header(tr('Đã lưu ({0})', [custom.length])),
                   if (custom.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -116,7 +126,7 @@ class _PasswordsPageState extends State<PasswordsPage> {
                     )
                   else
                     for (final p in custom) _customTile(p),
-                  _header(tr('Mật khẩu thông dụng')),
+                  _header(tr('Mật khẩu thông dụng ({0})', [commonPasswords.length])),
                   for (final p in commonPasswords) _commonTile(p),
                 ],
               ),

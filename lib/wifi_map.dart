@@ -60,6 +60,8 @@ Map<String, dynamic> wifiGeoJson(List<Wifi> points, String? current) => {
         'i': i,
         'mine': current != null && w.ssid == current ? 1 : 0,
         'shared': w.shared != null ? 1 : 0,
+        // Màu ghim cộng đồng theo điểm vote: >0 tốt, <0 kém, 0 trung tính.
+        'rank': w.shared == null ? 0 : w.shared!.score.sign,
       }),
   ],
 };
@@ -307,11 +309,14 @@ class _WifiMapState extends State<WifiMap> implements MapHandle {
   Future<void> _addImages(MapLibreMapController map) async {
     Color color(String k) => Color(0xFF000000 | int.parse((_palette[k] as String).substring(1), radix: 16));
     final wifi = color('wifi'), mine = color('wifiMine'), chosen = color('wifiSelected'), shared = color('wifiShared');
+    final good = color('wifiGood'), bad = color('wifiBad');
     const dark = Color(0xFF1F2937);
     for (final (name, size, paint) in <(String, Size, void Function(Canvas))>[
       ('pin', const Size(26, 32), (c) => _pin(c, 26, 32, wifi, Colors.white)),
       ('pin-mine', const Size(26, 32), (c) => _pin(c, 26, 32, mine, dark)),
       ('pin-shared', const Size(26, 32), (c) => _pin(c, 26, 32, shared, Colors.white)),
+      ('pin-good', const Size(26, 32), (c) => _pin(c, 26, 32, good, Colors.white)),
+      ('pin-bad', const Size(26, 32), (c) => _pin(c, 26, 32, bad, Colors.white)),
       ('pin-selected', const Size(40, 50), (c) => _pin(c, 40, 50, chosen, Colors.white)),
       ('bubble', const Size(34, 34), (c) => _bubble(c, wifi)),
       ('bubble-mine', const Size(34, 34), (c) => _bubble(c, mine)),

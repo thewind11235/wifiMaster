@@ -187,14 +187,38 @@ List<Wifi> communityWifis(List<SharedNetwork> all, Iterable<Wifi> local) {
   ];
 }
 
+/// Thay một điểm trong bộ nhớ đệm bản đồ rồi báo cho các listener (ghim, thẻ).
+void _updateCache(SharedNetwork n) {
+  if (!_cache.containsKey(n.id)) return;
+  _cache[n.id] = n;
+  community.value = List.unmodifiable(_cache.values);
+}
+
 /// Người dùng vào được bằng mật khẩu chia sẻ: tăng độ tin cậy.
-Future<void> confirmShared(int id) async {
+/// [lat]/[lng] (vị trí hiện tại) ghi lại nơi và lúc mạng được dùng gần nhất.
+Future<void> confirmShared(int id, {double? lat, double? lng}) async {
   final t = authToken;
   if (t == null) return;
   try {
-    await _backend.confirm(t, id);
+    await _backend.confirm(t, id, lat: lat, lng: lng);
+    final n = _cache[id];
+    if (n != null) _updateCache(n.copyWith(lastConnectedAt: DateTime.now(), lat: lat, lng: lng));
   } catch (_) {
     // Không quan trọng: lần sau người khác xác nhận.
+  }
+}
+
+/// Bình chọn chất lượng một mạng: [value] là 1 (lên), -1 (xuống), 0 (bỏ).
+/// Trả về bản ghi mới (đã cập nhật điểm) hoặc null nếu lỗi.
+Future<SharedNetwork?> voteShared(int id, int value) async {
+  final t = authToken;
+  if (t == null) return null;
+  try {
+    final n = await _backend.vote(t, id, value);
+    _updateCache(n);
+    return n;
+  } catch (_) {
+    return null;
   }
 }
 

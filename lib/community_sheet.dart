@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'backend.dart';
 import 'l10n.dart';
 import 'main.dart';
 import 'sharing.dart';
@@ -10,16 +11,20 @@ import 'wifi_qr.dart';
 /// Thẻ chi tiết một mạng do người dùng khác chia sẻ lên bản đồ chung.
 class CommunityCard extends StatefulWidget {
   final Wifi wifi; // wifi.shared != null
-  const CommunityCard({super.key, required this.wifi});
+  final Position? here; // vị trí hiện tại của người dùng (để ghi nhận khi kết nối)
+  const CommunityCard({super.key, required this.wifi, this.here});
   @override
   State<CommunityCard> createState() => _CommunityCardState();
 }
 
 class _CommunityCardState extends State<CommunityCard> {
-  bool _show = false, _busy = false;
+  bool _show = false, _busy = false, _voting = false;
+
+  /// Bản ghi hiện tại (cập nhật tại chỗ khi vote / kết nối).
+  late SharedNetwork _n = widget.wifi.shared!;
 
   Wifi get w => widget.wifi;
-  String get _password => w.shared!.password;
+  String get _password => _n.password;
 
   Future<void> _copy(String text, String done) async {
     await Api.copy(text);
@@ -40,8 +45,17 @@ class _CommunityCardState extends State<CommunityCard> {
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    // Vào được thật bằng mật khẩu này: cộng thêm một lượt xác nhận.
-    if (r == 'joined' || r == 'ok') await confirmShared(w.shared!.id);
+    // Vào được thật bằng mật khẩu này: cộng xác nhận + ghi nhận vị trí/thời gian.
+    if (r == 'joined' || r == 'ok') {
+      await confirmShared(_n.id, lat: widget.here?.lat, lng: widget.here?.lng);
+      if (mounted) {
+        setState(() => _n = _n.copyWith(
+          lastConnectedAt: DateTime.now(),
+          lat: widget.here?.lat,
+          lng: widget.here?.lng,
+        ));
+      }
+    }
     if (!mounted) return;
     toast(context, switch (r) {
       'joined' || 'ok' => tr('Đã chuyển sang "{0}"', [w.ssid]),
@@ -54,8 +68,24 @@ class _CommunityCardState extends State<CommunityCard> {
   }
 
   Future<void> _confirm() async {
-    await confirmShared(w.shared!.id);
-    if (mounted) toast(context, tr('Cảm ơn bạn đã xác nhận'));
+    await confirmShared(_n.id);
+    if (!mounted) return;
+    setState(() => _n = _n.copyWith(lastConnectedAt: DateTime.now()));
+    toast(context, tr('Cảm ơn bạn đã xác nhận'));
+  }
+
+  /// Bấm 👍/👎: bấm lại phiếu đang chọn thì bỏ phiếu (về 0).
+  Future<void> _vote(int value) async {
+    if (_voting) return;
+    final next = _n.myVote == value ? 0 : value;
+    setState(() => _voting = true);
+    final updated = await voteShared(_n.id, next);
+    if (!mounted) return;
+    setState(() {
+      _voting = false;
+      if (updated != null) _n = updated;
+    });
+    if (updated == null) toast(context, tr('Có lỗi xảy ra'));
   }
 
   Future<void> _report() async {
@@ -71,7 +101,7 @@ class _CommunityCardState extends State<CommunityCard> {
       ),
     );
     if (reason == null) return;
-    final ok = await reportShared(w.shared!.id, reason);
+    final ok = await reportShared(_n.id, reason);
     if (!mounted) return;
     toast(context, ok ? tr('Đã gửi báo cáo') : tr('Có lỗi xảy ra'));
     if (ok) Navigator.pop(context);
@@ -81,7 +111,7 @@ class _CommunityCardState extends State<CommunityCard> {
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final small = Theme.of(context).textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant);
-    final n = w.shared!;
+    final n = _n;
     return Card(
       elevation: 0,
       color: c.surfaceContainer,
@@ -99,7 +129,7 @@ class _CommunityCardState extends State<CommunityCard> {
                   [
                     securityLabel(w.security),
                     tr('{0} người đã vào được', [n.successCount]),
-                    tr('Cập nhật {0}', [timeLabel(n.updatedAt.toLocal())]),
+                    tr('Dùng gần nhất {0}', [timeLabel((n.lastConnectedAt ?? n.updatedAt).toLocal())]),
                   ].join(' · '),
                   style: small,
                 ),
@@ -141,7 +171,32 @@ class _CommunityCardState extends State<CommunityCard> {
               const SizedBox(width: 8),
               Text(tr('Không cần mật khẩu'), style: small),
             ]),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
+          Row(children: [
+            IconButton(
+              tooltip: tr('Hữu ích'),
+              visualDensity: VisualDensity.compact,
+              onPressed: _voting ? null : () => _vote(1),
+              icon: Icon(n.myVote == 1 ? Icons.thumb_up : Icons.thumb_up_outlined,
+                  size: 20, color: n.myVote == 1 ? c.primary : c.onSurfaceVariant),
+            ),
+            Text('${n.upvotes}', style: small),
+            const SizedBox(width: 6),
+            IconButton(
+              tooltip: tr('Không dùng được'),
+              visualDensity: VisualDensity.compact,
+              onPressed: _voting ? null : () => _vote(-1),
+              icon: Icon(n.myVote == -1 ? Icons.thumb_down : Icons.thumb_down_outlined,
+                  size: 20, color: n.myVote == -1 ? c.error : c.onSurfaceVariant),
+            ),
+            Text('${n.downvotes}', style: small),
+            if (n.upvotes + n.downvotes > 0) ...[
+              const SizedBox(width: 12),
+              Text(tr('Điểm {0}', [n.score > 0 ? '+${n.score}' : '${n.score}']),
+                  style: small.copyWith(fontWeight: FontWeight.w600)),
+            ],
+          ]),
+          const SizedBox(height: 4),
           Wrap(spacing: 8, runSpacing: 4, children: [
             FilledButton.icon(
               onPressed: _busy || !w.shareable ? null : _connect,
