@@ -432,12 +432,7 @@ class _WifiCardState extends State<WifiCard> {
                 ),
               ]),
             ),
-            if (w.shareable)
-              IconButton(
-                tooltip: tr('Mã QR chia sẻ'),
-                icon: const Icon(Icons.qr_code_rounded, size: 20),
-                onPressed: () => showWifiQr(context, w),
-              ),
+            wifiShareSlot(context, w),
             IconButton(tooltip: tr('Chép tên'), icon: const Icon(Icons.copy, size: 20), onPressed: _copyName),
             PopupMenuButton<VoidCallback>(
               onSelected: (f) => f(),

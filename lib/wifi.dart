@@ -15,6 +15,28 @@ class Wifi {
   /// Khác null: mạng người dùng khác chia sẻ lên bản đồ chung, không nằm trong lịch sử của máy.
   final SharedNetwork? shared;
 
+  /// Mạng trong lịch sử của máy trùng với một bản ghi cộng đồng (cùng tên, gần đó):
+  /// để vote / báo cáo và tô màu ghim theo báo cáo.
+  final SharedNetwork? match;
+
+  /// Bản ghi cộng đồng của điểm này, dù là mạng của người khác hay mạng trong lịch sử.
+  SharedNetwork? get community => shared ?? match;
+
+  /// Bản sao gắn [n] làm [match].
+  Wifi linked(SharedNetwork? n) => Wifi._copy(this, n);
+
+  Wifi._copy(Wifi o, this.match)
+    : ssid = o.ssid,
+      security = o.security,
+      hasPassword = o.hasPassword,
+      connected = o.connected,
+      located = o.located,
+      lat = o.lat,
+      lng = o.lng,
+      accuracy = o.accuracy,
+      address = o.address,
+      shared = o.shared;
+
   Wifi.from(Map m)
     : ssid = m['ssid'],
       security = m['security'] ?? '',
@@ -27,7 +49,8 @@ class Wifi {
       lng = (m['lng'] as num?)?.toDouble(),
       accuracy = (m['accuracy'] as num?)?.toDouble(),
       address = m['address'],
-      shared = null;
+      shared = null,
+      match = null;
 
   Wifi.community(SharedNetwork n)
     : ssid = n.ssid,
@@ -39,7 +62,8 @@ class Wifi {
       lng = n.lng,
       accuracy = null,
       address = null,
-      shared = n;
+      shared = n,
+      match = null;
 
   /// Vào được ngay: đã có mật khẩu, hoặc là mạng mở.
   bool get usable => hasPassword || security == 'OPEN' || security == 'OWE';

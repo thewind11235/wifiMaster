@@ -68,6 +68,13 @@ class SharedNetwork {
   /// This user's quality vote: 1 (up), -1 (down), 0 (none).
   final int myVote;
 
+  /// Report tallies, each from distinct accounts and devices. Wrong-password and
+  /// gone reports older than the last successful connect are not counted.
+  final int weakReports, wrongPasswordReports, goneReports;
+
+  /// This user's report reason ([ReportReason.id]), or null.
+  final String? myReport;
+
   const SharedNetwork({
     required this.id,
     required this.ssid,
@@ -82,10 +89,23 @@ class SharedNetwork {
     this.lastConnectedAt,
     required this.mine,
     this.myVote = 0,
+    this.weakReports = 0,
+    this.wrongPasswordReports = 0,
+    this.goneReports = 0,
+    this.myReport,
   });
 
   /// Net quality score shown on the map.
   int get score => upvotes - downvotes;
+
+  /// Map colour: 3 "weak" reports turn the pin red.
+  bool get weak => weakReports >= kWeakToFlag;
+
+  /// Map colour: any "wrong password" report turns the pin yellow.
+  bool get wrongPassword => wrongPasswordReports > 0;
+
+  /// Map style: any "gone" report fades the pin (3 delete it on the server).
+  bool get maybeGone => goneReports > 0;
 
   SharedNetwork copyWith({
     double? lat,
@@ -108,6 +128,10 @@ class SharedNetwork {
     lastConnectedAt: lastConnectedAt ?? this.lastConnectedAt,
     mine: mine,
     myVote: myVote ?? this.myVote,
+    weakReports: weakReports,
+    wrongPasswordReports: wrongPasswordReports,
+    goneReports: goneReports,
+    myReport: myReport,
   );
 
   factory SharedNetwork.fromJson(Map<String, dynamic> j) => SharedNetwork(
@@ -124,7 +148,34 @@ class SharedNetwork {
     lastConnectedAt: DateTime.tryParse(j['lastConnectedAt'] as String? ?? ''),
     mine: j['mine'] == true,
     myVote: (j['myVote'] as num?)?.toInt() ?? 0,
+    weakReports: ((j['reports'] as Map?)?['weak'] as num?)?.toInt() ?? 0,
+    wrongPasswordReports: ((j['reports'] as Map?)?['wrongPassword'] as num?)?.toInt() ?? 0,
+    goneReports: ((j['reports'] as Map?)?['gone'] as num?)?.toInt() ?? 0,
+    myReport: j['myReport'] as String?,
   );
+}
+
+/// "Weak" reports (distinct accounts + devices) that turn a pin red.
+const kWeakToFlag = 3;
+
+/// "Gone" reports that delete a network (enforced by the server).
+const kGoneToDelete = 3;
+
+/// Report reasons the server accepts.
+enum ReportReason {
+  weak('weak'),
+  wrongPassword('wrong_password'),
+  gone('gone');
+
+  final String id;
+  const ReportReason(this.id);
+}
+
+/// Outcome of a report: [network] is the updated record, null when [deleted].
+class ReportResult {
+  final bool deleted;
+  final SharedNetwork? network;
+  const ReportResult(this.deleted, this.network);
 }
 
 class BackendAuthResult {
@@ -224,15 +275,33 @@ class BackendApi {
     return SharedNetwork.fromJson(_decode(r) as Map<String, dynamic>);
   }
 
-  Future<void> report(String token, int id, String reason) async => _decode(await _client.post(
-    Uri.parse('$kBackendBaseUrl/networks/$id/report'),
-    headers: _auth(token, json: true),
-    body: jsonEncode({'reason': reason}),
-  ));
+  /// Report a network. One report per account and per device: 409 when this
+  /// phone already reported it from another account.
+  Future<ReportResult> report(String token, int id, ReportReason reason, String deviceId) async {
+    final m = _decode(await _client.post(
+      Uri.parse('$kBackendBaseUrl/networks/$id/report'),
+      headers: _auth(token, json: true),
+      body: jsonEncode({'reason': reason.id, 'deviceId': deviceId}),
+    )) as Map<String, dynamic>;
+    final n = m['network'];
+    return ReportResult(m['deleted'] == true, n == null ? null : SharedNetwork.fromJson(n as Map<String, dynamic>));
+  }
+
+  /// Take back this user's report; returns the updated record.
+  Future<SharedNetwork> unreport(String token, int id) async => SharedNetwork.fromJson(
+    _decode(await _client.delete(Uri.parse('$kBackendBaseUrl/networks/$id/report'), headers: _auth(token)))
+        as Map<String, dynamic>,
+  );
 
   /// Stop sharing (drops this user's vouch).
   Future<void> unshare(String token, int id) async =>
       _decode(await _client.delete(Uri.parse('$kBackendBaseUrl/networks/$id'), headers: _auth(token)));
+
+  /// The built-in common passwords (public; the server owns this list).
+  Future<List<String>> commonPasswords() async {
+    final r = await _client.get(Uri.parse('$kBackendBaseUrl/passwords/common'));
+    return [for (final p in _decode(r) as List) p as String];
+  }
 
   /// The user's sample passwords for the scanner (newest first, no SSID).
   Future<List<String>> samplePasswords(String token) async {
@@ -240,7 +309,8 @@ class BackendApi {
     return [for (final p in _decode(r) as List) p as String];
   }
 
-  /// Add a sample password; returns the full list.
+  /// Add a sample password; returns the full list. A duplicate (already in the
+  /// book, or one of [commonPasswords]) throws [BackendException] 409.
   Future<List<String>> addSamplePassword(String token, String password) async {
     final r = await _client.post(
       Uri.parse('$kBackendBaseUrl/passwords'),

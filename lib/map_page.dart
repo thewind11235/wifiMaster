@@ -60,6 +60,7 @@ class _MapPageState extends State<MapPage> {
     super.initState();
     _loadPreferred();
     community.addListener(_onCommunity);
+    myShared.addListener(_onCommunity);
     _seenTargetSeq = widget.targetSeq;
     // Mở từ Lịch sử kèm điểm cần đến: chọn và chỉ đường sau khung hình đầu.
     final t = widget.target;
@@ -72,7 +73,7 @@ class _MapPageState extends State<MapPage> {
     if (!identical(old.wifis, widget.wifis)) _points = _usable();
     // Lịch sử vừa đổi: lấy thông tin mới của điểm đang chọn, bị xoá thì bỏ chọn.
     if (_selected case final old? when !_points.contains(old)) {
-      _selected = _points.where((w) => w.ssid == old.ssid).firstOrNull;
+      _selected = _points.where((w) => w.ssid == old.ssid && w.shared == null).firstOrNull;
       if (_selected == null) {
         _routeSeq++;
         _paths = {};
@@ -96,24 +97,38 @@ class _MapPageState extends State<MapPage> {
   void dispose() {
     _creditTimer?.cancel();
     community.removeListener(_onCommunity);
+    myShared.removeListener(_onCommunity);
     super.dispose();
   }
 
   /// Wi-Fi trong lịch sử có vị trí, cộng với mạng cộng đồng chia sẻ (bỏ mạng máy đã có).
-  List<Wifi> _usable() => [
-    for (final w in widget.wifis) if (w.hasLocation) w,
-    ...communityWifis(community.value, widget.wifis),
-  ];
+  /// Mạng trong lịch sử được gắn bản ghi cộng đồng trùng (nếu có) để vote / báo cáo.
+  List<Wifi> _usable() {
+    final all = community.value, mine = myShared.value;
+    return [
+      for (final w in widget.wifis)
+        if (w.hasLocation) switch (communityMatch(w, all, mine: mine)) { final n? => w.linked(n), null => w },
+      ...communityWifis(all, widget.wifis),
+    ];
+  }
 
   void _onCommunity() {
     if (!mounted) return;
     setState(() {
       _points = _usable();
       // Mạng đang chọn vừa bị ẩn (báo cáo): bỏ chọn.
-      if (_selected case final s? when s.shared != null && !_points.any((w) => w.shared?.id == s.shared!.id)) {
-        _selected = null;
-        _routeSeq++;
-        _paths = {};
+      if (_selected case final s? when s.shared != null) {
+        final now = _points.where((w) => w.shared?.id == s.shared!.id).firstOrNull;
+        if (now == null) {
+          _selected = null;
+          _routeSeq++;
+          _paths = {};
+        } else {
+          _selected = now; // bản ghi mới (vd. vừa báo cáo): ghim đang chọn đổi màu theo
+        }
+      } else if (_selected case final s?) {
+        // Mạng trong lịch sử: lấy bản sao mới (bản ghi cộng đồng vừa đổi).
+        _selected = _points.where((w) => w.shared == null && w.ssid == s.ssid).firstOrNull ?? s;
       }
     });
   }

@@ -96,6 +96,8 @@ class MainActivity : FlutterActivity() {
                 )
             )
             "language" -> r.success(Prefs.language(this))
+            // Mã riêng của máy (theo khoá ký app), giữ nguyên khi cài lại app.
+            "deviceId" -> r.success(Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID))
             "get" -> r.success(Prefs.of(this).getString(str("key"), null))
             "set" -> {
                 val key = str("key")

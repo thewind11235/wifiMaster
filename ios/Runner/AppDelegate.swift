@@ -148,6 +148,7 @@ final class WifiBridge: NSObject, FlutterStreamHandler, CLLocationManagerDelegat
         "wifiOn": true, "locationOn": true, "monitor": false,
       ])
     case "language": r(UserDefaults.standard.string(forKey: "language") ?? "system")
+    case "deviceId": r(UIDevice.current.identifierForVendor?.uuidString)
     case "get": r((a["key"] as? String).flatMap { UserDefaults.standard.string(forKey: $0) })
     case "set":
       if let k = a["key"] as? String { UserDefaults.standard.set(a["value"], forKey: k) }

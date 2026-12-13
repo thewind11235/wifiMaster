@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -30,6 +32,10 @@ class _PasswordsPageState extends State<PasswordsPage> {
   Future<void> _load() async {
     final custom = await readLocalPasswordBook();
     if (mounted) setState(() => _custom = custom);
+    // Danh sách thông dụng do máy chủ giữ: tải bản mới để chống trùng giống web.
+    unawaited(refreshCommonPasswords().then((changed) {
+      if (changed && mounted) setState(() {});
+    }));
     // Đã đăng nhập: kéo sổ của tài khoản về (và đẩy mục chỉ-có-ở-máy lên).
     if (authToken != null) {
       final synced = await syncPasswordBook();

@@ -14,6 +14,30 @@ String wifiQr(String ssid, String security, String? password) {
   return 'WIFI:T:${security == 'WEP' ? 'WEP' : 'WPA'};S:${esc(ssid)};P:${esc(password!)};;';
 }
 
+/// Ô chia sẻ Wi-Fi dùng chung cho mọi màn hình (Lịch sử, bản đồ, thẻ cộng đồng):
+/// mạng có mật khẩu hiện nút QR để chia sẻ; mạng mở không cần QR nên chỉ ghi "Free".
+Widget wifiShareSlot(BuildContext context, Wifi w, {double iconSize = 20, VoidCallback? onQr}) {
+  if (!w.shareable) return const SizedBox.shrink();
+  if (!w.hasPassword) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Text(
+        'Free',
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.primary,
+          fontWeight: FontWeight.w600,
+          fontSize: 14,
+        ),
+      ),
+    );
+  }
+  return IconButton(
+    tooltip: tr('Mã QR chia sẻ'),
+    icon: Icon(Icons.qr_code_rounded, size: iconSize),
+    onPressed: onQr ?? () => showWifiQr(context, w),
+  );
+}
+
 /// Hiện mã QR để người khác quét vào mạng.
 Future<void> showWifiQr(BuildContext context, Wifi w) async {
   String? password = w.shared?.password;

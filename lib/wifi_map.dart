@@ -51,18 +51,39 @@ String buildStyle(String template, Map<String, dynamic> palette) => template.rep
   (m) => jsonEncode(palette[m[1]] ?? (throw StateError('missing colour ${m[1]}'))),
 );
 
+/// Màu ghim: free (xanh lá), pass (xanh dương), weak (đỏ: 3 báo mạng yếu),
+/// wrong (vàng: có báo sai mật khẩu). Sai mật khẩu xếp trước vì không vào được hẳn.
+enum PinKind { free, pass, weak, wrong }
+
+PinKind pinKind(Wifi w) {
+  final n = w.community;
+  if (n != null && n.wrongPassword) return PinKind.wrong;
+  if (n != null && n.weak) return PinKind.weak;
+  final open = w.security == 'OPEN' || w.security == 'OWE' || (n != null && n.password.isEmpty);
+  return open ? PinKind.free : PinKind.pass;
+}
+
+/// Có báo cáo "không tồn tại": ghim mờ, viền nét đứt.
+bool pinFaded(Wifi w) => w.community?.maybeGone ?? false;
+
+/// Tên ảnh ghim (vẽ sẵn trong [_WifiMapState._addImages]).
+String pinIcon(Wifi w, {bool mine = false, bool selected = false}) =>
+    '${selected ? 'sel' : 'pin'}-${pinKind(w).name}${pinFaded(w) ? '-gone' : ''}${mine ? '-mine' : ''}';
+
 /// Dữ liệu các điểm cho nguồn "wifi" trong style; MapLibre tự gom cụm bằng mã native.
 Map<String, dynamic> wifiGeoJson(List<Wifi> points, String? current) => {
   'type': 'FeatureCollection',
   'features': [
     for (final (i, w) in points.indexed)
-      _point((lat: w.lat!, lng: w.lng!), {
-        'i': i,
-        'mine': current != null && w.ssid == current ? 1 : 0,
-        'shared': w.shared != null ? 1 : 0,
-        // Màu ghim cộng đồng theo điểm vote: >0 tốt, <0 kém, 0 trung tính.
-        'rank': w.shared == null ? 0 : w.shared!.score.sign,
-      }),
+      if ((current != null && w.ssid == current) case final mine)
+        _point((lat: w.lat!, lng: w.lng!), {
+          'i': i,
+          'mine': mine ? 1 : 0,
+          'shared': w.shared != null ? 1 : 0,
+          'icon': pinIcon(w, mine: mine),
+          // Thứ tự vẽ: mạng đang dùng trên cùng, ghim mờ dưới cùng.
+          'z': mine ? 2 : (pinFaded(w) ? 0 : 1),
+        }),
   ],
 };
 
@@ -165,6 +186,7 @@ class _WifiMapState extends State<WifiMap> implements MapHandle {
     for (var i = 0; i < a.points.length; i++) {
       final x = a.points[i], y = b.points[i];
       if (x.lat != y.lat || x.lng != y.lng || x.ssid != y.ssid) return false;
+      if (pinIcon(x) != pinIcon(y)) return false; // báo cáo đổi màu / làm mờ ghim
     }
     return true;
   }
@@ -212,7 +234,9 @@ class _WifiMapState extends State<WifiMap> implements MapHandle {
   void _pushWifi() => _push('wifi', wifiGeoJson(_v.points, _v.current));
   void _pushHere() => _push('here', _collection([if (_v.here case final h?) _point(h)]));
   void _pushSelected() =>
-      _push('selected', _collection([if (_v.selected case final w?) _point((lat: w.lat!, lng: w.lng!))]));
+      _push('selected', _collection([
+        if (_v.selected case final w?) _point((lat: w.lat!, lng: w.lng!), {'icon': pinIcon(w, selected: true)}),
+      ]));
   void _pushRoute() => _push('route', _collection([
     if (_v.route case final r? when r.length > 1)
       {
@@ -308,19 +332,30 @@ class _WifiMapState extends State<WifiMap> implements MapHandle {
   // Ảnh ghim vẽ một lần mỗi style; sau đó GPU dùng lại cho mọi điểm.
   Future<void> _addImages(MapLibreMapController map) async {
     Color color(String k) => Color(0xFF000000 | int.parse((_palette[k] as String).substring(1), radix: 16));
-    final wifi = color('wifi'), mine = color('wifiMine'), chosen = color('wifiSelected'), shared = color('wifiShared');
-    final good = color('wifiGood'), bad = color('wifiBad');
+    final cluster = color('wifiCluster'), ring = color('wifiSelected');
     const dark = Color(0xFF1F2937);
-    for (final (name, size, paint) in <(String, Size, void Function(Canvas))>[
-      ('pin', const Size(26, 32), (c) => _pin(c, 26, 32, wifi, Colors.white)),
-      ('pin-mine', const Size(26, 32), (c) => _pin(c, 26, 32, mine, dark)),
-      ('pin-shared', const Size(26, 32), (c) => _pin(c, 26, 32, shared, Colors.white)),
-      ('pin-good', const Size(26, 32), (c) => _pin(c, 26, 32, good, Colors.white)),
-      ('pin-bad', const Size(26, 32), (c) => _pin(c, 26, 32, bad, Colors.white)),
-      ('pin-selected', const Size(40, 50), (c) => _pin(c, 40, 50, chosen, Colors.white)),
-      ('bubble', const Size(34, 34), (c) => _bubble(c, wifi)),
-      ('bubble-mine', const Size(34, 34), (c) => _bubble(c, mine)),
-    ]) {
+    final images = <(String, Size, void Function(Canvas))>[
+      ('bubble', const Size(34, 34), (c) => _bubble(c, cluster)),
+      ('bubble-mine', const Size(34, 34), (c) => _bubble(c, cluster, ring: ring)),
+    ];
+    for (final k in PinKind.values) {
+      final fill = color(switch (k) {
+        PinKind.free => 'wifiFree',
+        PinKind.pass => 'wifiPass',
+        PinKind.weak => 'wifiWeak',
+        PinKind.wrong => 'wifiWrong',
+      });
+      final icon = k == PinKind.wrong ? dark : Colors.white; // chữ trắng khó đọc trên nền vàng
+      for (final gone in [false, true]) {
+        final g = gone ? '-gone' : '';
+        images.addAll([
+          ('pin-${k.name}$g', const Size(26, 32), (c) => _pin(c, 26, 32, fill, icon, gone: gone)),
+          ('pin-${k.name}$g-mine', const Size(30, 37), (c) => _pin(c, 30, 37, fill, icon, gone: gone, badge: ring)),
+          ('sel-${k.name}$g', const Size(40, 50), (c) => _pin(c, 40, 50, fill, icon, gone: gone, badge: ring)),
+        ]);
+      }
+    }
+    for (final (name, size, paint) in images) {
       const scale = 3.0;
       final rec = ui.PictureRecorder();
       paint(Canvas(rec)..scale(scale));
@@ -333,7 +368,8 @@ class _WifiMapState extends State<WifiMap> implements MapHandle {
     }
   }
 
-  static void _pin(Canvas canvas, double w, double h, Color fill, Color icon) {
+  /// [gone]: mờ + viền nét đứt. [badge]: chấm nhỏ góc trên (mạng đang dùng / đang chọn).
+  static void _pin(Canvas canvas, double w, double h, Color fill, Color icon, {bool gone = false, Color? badge}) {
     final c = Offset(w / 2, w / 2);
     Path shape(double r, double tip) => Path.combine(
       PathOperation.union,
@@ -344,22 +380,56 @@ class _WifiMapState extends State<WifiMap> implements MapHandle {
         ..lineTo(c.dx, tip)
         ..close(),
     );
-    canvas.drawPath(shape(w / 2 - .5, h), Paint()..color = Colors.white);
-    canvas.drawPath(shape(w / 2 - 2.2, h - 3), Paint()..color = fill);
+    if (gone) {
+      final outline = shape(w / 2 - 1.2, h - 1.5);
+      canvas.drawPath(outline, Paint()..color = Colors.white.withValues(alpha: .55));
+      canvas.drawPath(outline, Paint()..color = fill.withValues(alpha: .35));
+      canvas.drawPath(
+        _dashed(outline, 3, 2.2),
+        Paint()
+          ..color = fill
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round,
+      );
+    } else {
+      canvas.drawPath(shape(w / 2 - .5, h), Paint()..color = Colors.white);
+      canvas.drawPath(shape(w / 2 - 2.2, h - 3), Paint()..color = fill);
+    }
     final t = TextPainter(
       textDirection: TextDirection.ltr,
       text: TextSpan(
         text: String.fromCharCode(Icons.wifi_rounded.codePoint),
-        style: TextStyle(fontFamily: Icons.wifi_rounded.fontFamily, fontSize: w * .56, color: icon),
+        style: TextStyle(
+          fontFamily: Icons.wifi_rounded.fontFamily,
+          fontSize: w * .56,
+          color: gone ? fill.withValues(alpha: .8) : icon,
+        ),
       ),
     )..layout();
     t.paint(canvas, c - Offset(t.width / 2, t.height / 2));
     t.dispose();
+    if (badge != null) {
+      final b = Offset(w - w * .17, w * .17), r = w * .14;
+      canvas.drawCircle(b, r + 1.3, Paint()..color = Colors.white);
+      canvas.drawCircle(b, r, Paint()..color = badge);
+    }
   }
 
-  static void _bubble(Canvas canvas, Color fill) {
+  /// Đường nét đứt dọc theo [p]: [on] dài nét, [off] dài khoảng hở.
+  static Path _dashed(Path p, double on, double off) {
+    final out = Path();
+    for (final m in p.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += on + off) {
+        out.addPath(m.extractPath(d, min(d + on, m.length)), Offset.zero);
+      }
+    }
+    return out;
+  }
+
+  static void _bubble(Canvas canvas, Color fill, {Color? ring}) {
     const c = Offset(17, 17);
-    canvas.drawCircle(c, 17, Paint()..color = fill.withValues(alpha: .22));
+    canvas.drawCircle(c, 17, Paint()..color = (ring ?? fill).withValues(alpha: ring == null ? .22 : .9));
     canvas.drawCircle(c, 14, Paint()..color = Colors.white);
     canvas.drawCircle(c, 12.5, Paint()..color = fill);
   }

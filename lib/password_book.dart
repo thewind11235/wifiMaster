@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'auth.dart';
 import 'backend.dart';
 import 'wifi.dart';
@@ -16,9 +18,13 @@ const _kKey = 'passwordBook';
 const _kCommonKey = 'commonPasswords';
 final _backend = BackendApi();
 
-/// Các mật khẩu Wi-Fi thông dụng (tối thiểu 8 ký tự theo chuẩn WPA/WPA2).
-/// Đây là danh sách dựng sẵn, luôn được thử khi quét, cạnh sổ người dùng tự thêm.
-const commonPasswords = <String>[
+/// Các mật khẩu Wi-Fi thông dụng, luôn được thử khi quét, cạnh sổ người dùng tự thêm.
+/// Máy chủ giữ danh sách gốc (GET /passwords/common) để app và web chống trùng như nhau;
+/// đây là bản đang dùng: bản lưu lần trước, hoặc [builtinCommonPasswords] khi chưa tải được.
+List<String> commonPasswords = builtinCommonPasswords;
+
+/// Bản dựng sẵn trong app, dùng khi chưa tải được danh sách từ máy chủ (offline lần đầu).
+const builtinCommonPasswords = <String>[
   // Dãy số phổ biến
   '12345678',
   '12345689',
@@ -66,9 +72,34 @@ const commonPasswords = <String>[
   'dookkivietnam',
 ];
 
-/// Ghi danh sách mật khẩu thông dụng xuống phần native để bộ quét dùng.
-/// Gọi một lần lúc khởi động để native luôn có bản mới nhất.
-Future<void> pushCommonPasswords() => Api.set(_kCommonKey, jsonEncode(commonPasswords));
+/// Lúc khởi động: dùng bản đã lưu (nếu có), rồi tải bản mới từ máy chủ.
+/// Bản đang dùng luôn được ghi xuống phần native để bộ quét thử.
+Future<void> pushCommonPasswords() async {
+  try {
+    final raw = await Api.get(_kCommonKey);
+    final saved = raw == null ? null : _strings(jsonDecode(raw));
+    if (saved != null && saved.isNotEmpty) commonPasswords = saved;
+  } catch (_) {
+    // Bản lưu hỏng: dùng bản dựng sẵn.
+  }
+  await Api.set(_kCommonKey, jsonEncode(commonPasswords));
+  await refreshCommonPasswords();
+}
+
+/// Tải danh sách thông dụng từ máy chủ; true nếu có thay đổi.
+Future<bool> refreshCommonPasswords() async {
+  try {
+    final list = await _backend.commonPasswords().timeout(const Duration(seconds: 15));
+    if (list.isEmpty || listEquals(list, commonPasswords)) return false;
+    commonPasswords = List.unmodifiable(list);
+    await Api.set(_kCommonKey, jsonEncode(commonPasswords));
+    return true;
+  } catch (_) {
+    return false; // offline: giữ bản đang dùng
+  }
+}
+
+List<String>? _strings(Object? v) => v is List ? [for (final e in v) if (e is String && e.isNotEmpty) e] : null;
 
 /// Mật khẩu đã có trong sổ mẫu (của người dùng hoặc trong danh sách thông dụng)?
 bool isKnownSample(String p, List<String> book) => book.contains(p) || commonPasswords.contains(p);
@@ -98,7 +129,12 @@ Future<List<String>> syncPasswordBook() async {
     final onServer = server.toSet();
     var merged = server;
     for (final p in local) {
-      if (!onServer.contains(p)) merged = await _backend.addSamplePassword(token, p);
+      if (onServer.contains(p) || commonPasswords.contains(p)) continue;
+      try {
+        merged = await _backend.addSamplePassword(token, p);
+      } on BackendException catch (e) {
+        if (e.status != 409) rethrow; // trùng (thông dụng / đã có) hoặc sổ đầy: bỏ qua mục này
+      }
     }
     await _writeLocal(merged);
     return merged;
@@ -119,6 +155,15 @@ Future<List<String>> addSamplePassword(String p) async {
       final server = await _backend.addSamplePassword(token, p);
       await _writeLocal(server);
       return server;
+    } on BackendException catch (e) {
+      // Trùng trên máy chủ (vd. vừa thêm từ web): lấy lại sổ của tài khoản.
+      if (e.status == 409) {
+        try {
+          final server = await _backend.samplePasswords(token);
+          await _writeLocal(server);
+          return server;
+        } catch (_) {}
+      }
     } catch (_) {}
   }
   return next;

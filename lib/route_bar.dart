@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'community_sheet.dart';
 import 'l10n.dart';
 import 'routes.dart';
 import 'wifi.dart';
+import 'wifi_qr.dart';
 
 /// Thanh nổi: thông tin Wi-Fi và địa chỉ ở trên, một hàng chọn cách đi ở dưới. Thu gọn thì chỉ còn hàng dưới.
 class RouteBar extends StatefulWidget {
@@ -113,9 +115,12 @@ class _RouteBarState extends State<RouteBar> {
                         ),
                       ),
                     ]),
+                    // Mạng có trên bản đồ chung: vote và báo cáo ngay tại đây.
+                    if (w.community case final n?)
+                      CommunityActions(key: ValueKey(n.id), network: n, onDeleted: widget.onClose),
                   ]),
                 ),
-                if (w.shareable) _button(Icons.qr_code_rounded, tr('Mã QR chia sẻ'), widget.onShare),
+                wifiShareSlot(context, w, iconSize: 22, onQr: widget.onShare),
                 _button(Icons.info_outline_rounded, tr('Chi tiết'), widget.onDetails),
               ]),
             ),

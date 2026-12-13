@@ -1,17 +1,17 @@
 # Graph Report - wifiMasterz  (2026-12-12)
 
 ## Corpus Check
-- 55 files · ~43,220 words
+- 56 files · ~44,930 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 43 file(s) not represented in the graph (top: .xml 14, (none) 6, .plist 4)
 
 ## Summary
-- 1121 nodes · 1728 edges · 48 communities (33 shown, 15 thin omitted)
+- 1152 nodes · 1764 edges · 49 communities (32 shown, 17 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 22 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2ad6e5ce`
+- Built from commit: `32962634`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -25,7 +25,7 @@
 - nearby_page.dart
 - main.dart
 - .handle
-- wifi_qr.dart
+- package:flutter/services.dart
 - pubspec.yaml
 - route_bar.dart
 - Advisor
@@ -55,7 +55,8 @@
 - State
 - l10n.dart
 - password_book.dart
-- places.dart
+- MonitorService
+- _SmartScanBannerState
 - BackendException
 - MapPage
 
@@ -80,7 +81,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (48 total, 15 thin omitted)
+## Communities (49 total, 17 thin omitted)
 
 ### Community 0 - "WifiBridge"
 Cohesion: 0.06
@@ -99,12 +100,12 @@ Cohesion: 0.11
 Nodes (18): build, _cancel, _cancelling, createState, _done, _error, _found, initState (+10 more)
 
 ### Community 5 - "SmartWifi.kt"
-Cohesion: 0.08
-Nodes (5): MonitorService, Prefs, SmartWifi, BroadcastReceiver, Runnable
+Cohesion: 0.12
+Nodes (4): Prefs, SmartWifi, BroadcastReceiver, Runnable
 
 ### Community 6 - "nearby_page.dart"
 Cohesion: 0.06
-Nodes (30): active, _android, _badge, build, _busy, _canScan, _connect, _connectViaSystem (+22 more)
+Nodes (32): active, _android, _badge, build, _busy, _canScan, _connect, _connectViaSystem (+24 more)
 
 ### Community 7 - "main.dart"
 Cohesion: 0.06
@@ -114,9 +115,9 @@ Nodes (28): action, _changed, createState, didChangeAppLifecycleState, dispose, 
 Cohesion: 0.05
 Nodes (8): MainActivity, StreamHandler, StreamHandler, BroadcastReceiver, Pending, WifiMonitor, NetworkCallback, NetworkCallback
 
-### Community 9 - "wifi_qr.dart"
-Cohesion: 0.12
-Nodes (11): build, code, data, esc, image, paint, password, _QrPainter (+3 more)
+### Community 9 - "package:flutter/services.dart"
+Cohesion: 0.20
+Nodes (6): _ch, deviceId, _id, _key, _load, _storage
 
 ### Community 10 - "pubspec.yaml"
 Cohesion: 0.08
@@ -131,8 +132,8 @@ Cohesion: 0.15
 Nodes (13): Action, Advisor, Ap, None, Notify, Priority, BALANCED, SPEED (+5 more)
 
 ### Community 14 - "account.dart"
-Cohesion: 0.10
-Nodes (18): AccountButton, AccountPage, AccountSection, _Avatar, build, _busy, createState, _openAccount (+10 more)
+Cohesion: 0.05
+Nodes (32): AccountButton, AccountPage, AccountSection, _Avatar, build, _busy, createState, _openAccount (+24 more)
 
 ### Community 24 - "map_page.dart"
 Cohesion: 0.05
@@ -143,7 +144,7 @@ Cohesion: 0.09
 Nodes (6): call, fit, fits, main, moveTo, view
 
 ### Community 26 - "passwords_page.dart"
-Cohesion: 0.13
+Cohesion: 0.12
 Nodes (13): _add, build, _commonTile, _copyText, createState, _custom, _customTile, _header (+5 more)
 
 ### Community 27 - "settings_page.dart"
@@ -151,28 +152,28 @@ Cohesion: 0.11
 Nodes (12): build, build, build, createState, didChangeAppLifecycleState, dispose, _header, initState (+4 more)
 
 ### Community 28 - "wifi_map.dart"
-Cohesion: 0.04
-Nodes (48): _addImages, _applyTheme, _brightness, _bubble, build, buildStyle, _collection, _colors (+40 more)
+Cohesion: 0.03
+Nodes (54): _addImages, _applyTheme, _brightness, _bubble, build, buildStyle, _collection, _colors (+46 more)
 
 ### Community 29 - "map_demo.dart"
 Cohesion: 0.18
 Nodes (6): count, main, mode, setPassword, theme, wifis
 
 ### Community 31 - "routes.dart"
-Cohesion: 0.07
-Nodes (25): _ask, _busy, client, costing, decodePolyline6, footWithin, gap, _host (+17 more)
+Cohesion: 0.05
+Nodes (34): _cache, client, detailed, find, gap, _key, _nextSlot, of (+26 more)
 
 ### Community 33 - "MapHandle"
 Cohesion: 0.50
 Nodes (4): MapHandle, WifiMap, _WifiMapState, FakeMap
 
 ### Community 34 - "auth.dart"
-Cohesion: 0.08
+Cohesion: 0.09
 Nodes (18): authConfigured, AuthState, authToken, _backend, _google, initAuth, _initGoogle, _kToken (+10 more)
 
 ### Community 35 - "sharing.dart"
 Cohesion: 0.05
-Nodes (40): area, _areaSeq, _backend, _cache, canShare, community, communityWifis, confirmShared (+32 more)
+Nodes (41): area, _areaSeq, _backend, _cache, canShare, community, communityWifis, confirmShared (+33 more)
 
 ### Community 36 - "fake_wifi.dart"
 Cohesion: 0.29
@@ -183,24 +184,24 @@ Cohesion: 0.05
 Nodes (20): Attempt, MATCHED, UNSUPPORTED, WRONG_CONFIRMED, WRONG_INCONCLUSIVE, PasswordTester, BroadcastReceiver, Probe (+12 more)
 
 ### Community 38 - "backend.dart"
-Cohesion: 0.04
-Nodes (40): addSamplePassword, _auth, authGoogle, BackendApi, BackendAuthResult, _client, confirm, copyWith (+32 more)
+Cohesion: 0.03
+Nodes (52): addSamplePassword, _auth, authGoogle, BackendApi, BackendAuthResult, _client, confirm, copyWith (+44 more)
 
 ### Community 39 - "package:flutter/material.dart"
 Cohesion: 0.17
 Nodes (7): MapView, here, main, mode, theme, view, wifis
 
 ### Community 40 - "community_sheet.dart"
-Cohesion: 0.11
-Nodes (15): SharedNetwork, build, _confirm, _connect, _copy, createState, here, _n (+7 more)
+Cohesion: 0.10
+Nodes (17): SharedNetwork, build, _confirm, _connect, _copy, createState, here, _n (+9 more)
 
 ### Community 41 - "share_page.dart"
 Cohesion: 0.11
 Nodes (16): build, _busy, createState, initState, _load, _match, _page, _password (+8 more)
 
 ### Community 42 - "State"
-Cohesion: 0.12
-Nodes (20): SignInPrompt, _SignInPromptState, CommunityCard, _CommunityCardState, HistoryPage, _HistoryPageState, PasswordDialog, _PasswordDialogState (+12 more)
+Cohesion: 0.17
+Nodes (14): CommunityCard, _CommunityCardState, HistoryPage, _HistoryPageState, PasswordDialog, _PasswordDialogState, WifiCard, _WifiCardState (+6 more)
 
 ### Community 43 - "l10n.dart"
 Cohesion: 0.20
@@ -210,22 +211,18 @@ Nodes (7): c, containsKey, language, languages, s, tr, translations
 Cohesion: 0.11
 Nodes (15): addSamplePassword, _backend, commonPasswords, isKnownSample, _kCommonKey, _kKey, local, next (+7 more)
 
-### Community 45 - "places.dart"
-Cohesion: 0.13
-Nodes (9): _cache, client, detailed, find, gap, _key, _nextSlot, of (+1 more)
-
 ## Knowledge Gaps
-- **554 isolated node(s):** `MATCHED`, `WRONG`, `UNSUPPORTED`, `SKIPPED`, `ERROR` (+549 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 703 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **15 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **582 isolated node(s):** `MATCHED`, `WRONG`, `UNSUPPORTED`, `SKIPPED`, `ERROR` (+577 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 731 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **17 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Position` connect `community_sheet.dart` to `wifi.dart`, `history_page.dart`, `main.dart`, `map_page.dart`, `wifi_map.dart`, `routes.dart`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+  _High betweenness centrality (0.017) - this node is a cross-community bridge._
 - **What connects `MATCHED`, `WRONG`, `UNSUPPORTED` to the rest of the system?**
-  _554 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _582 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `WifiBridge` be split into smaller, more focused modules?**
   _Cohesion score 0.05593220338983051 - nodes in this community are weakly interconnected._
 - **Should `WifiStore.kt` be split into smaller, more focused modules?**
@@ -235,4 +232,4 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `history_page.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.047619047619047616 - nodes in this community are weakly interconnected._
 - **Should `password_test.dart` be split into smaller, more focused modules?**
-  _Cohesion score 0.10526315789473684 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.1111111111111111 - nodes in this community are weakly interconnected._

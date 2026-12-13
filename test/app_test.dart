@@ -319,6 +319,59 @@ void main() {
     expect(jsonEncode(g).contains('"A"'), isFalse); // không đưa tên mạng lên bản đồ
   });
 
+  test('màu ghim: free xanh lá, có pass xanh dương, báo cáo đổi màu', () {
+    final now = DateTime(2026, 12, 12);
+    Wifi local(String sec) => Wifi.from({'ssid': 'L', 'lat': 21.0, 'lng': 105.8, 'security': sec});
+    Wifi shared({String pw = 'pass1234', int weak = 0, int wrong = 0, int gone = 0}) => Wifi.community(SharedNetwork(
+        id: 1, ssid: 'S', password: pw, security: pw.isEmpty ? 'OPEN' : 'WPA2', lat: 21, lng: 105.8,
+        successCount: 1, updatedAt: now, mine: false,
+        weakReports: weak, wrongPasswordReports: wrong, goneReports: gone));
+    expect(pinKind(local('OPEN')), PinKind.free);
+    expect(pinKind(local('OWE')), PinKind.free);
+    expect(pinKind(local('WPA2')), PinKind.pass);
+    expect(pinKind(shared(pw: '')), PinKind.free);
+    expect(pinKind(shared()), PinKind.pass);
+    expect(pinKind(shared(weak: 2)), PinKind.pass); // chưa đủ 3
+    expect(pinKind(shared(weak: 3)), PinKind.weak);
+    expect(pinKind(shared(wrong: 1)), PinKind.wrong);
+    expect(pinKind(shared(weak: 3, wrong: 1)), PinKind.wrong);
+    expect(pinFaded(shared()), isFalse);
+    expect(pinFaded(shared(gone: 1)), isTrue);
+    expect(pinIcon(shared(gone: 1)), 'pin-pass-gone');
+    expect(pinIcon(local('OPEN'), mine: true), 'pin-free-mine');
+    expect(pinIcon(shared(weak: 3), selected: true), 'sel-weak');
+    final g = wifiGeoJson([local('WPA2'), shared(gone: 1)], 'L')['features'] as List;
+    expect([for (final f in g) f['properties']['icon']], ['pin-pass-mine', 'pin-pass-gone']);
+    expect([for (final f in g) f['properties']['z']], [2, 0]);
+  });
+
+  test('mạng trong lịch sử gắn bản ghi cộng đồng cùng tên, gần nhất', () {
+    final now = DateTime(2026, 12, 12);
+    SharedNetwork n(int id, String ssid, double lat, {int wrong = 0}) => SharedNetwork(
+        id: id, ssid: ssid, password: 'pass1234', security: 'WPA2', lat: lat, lng: 105.8,
+        successCount: 1, updatedAt: now, mine: false, wrongPasswordReports: wrong);
+    final w = Wifi.from({'ssid': 'Nha', 'lat': 21.0, 'lng': 105.8, 'security': 'WPA2', 'hasPassword': true});
+    final all = [n(1, 'Nha', 21.003), n(2, 'Nha', 21.0005, wrong: 1), n(3, 'Khac', 21.0), n(4, 'Nha', 21.1)];
+    expect(communityMatch(w, all)!.id, 2); // gần nhất
+    expect(communityMatch(w, all, mine: {'Nha': 1})!.id, 1); // mạng mình đang chia sẻ
+    expect(communityMatch(w, [n(4, 'Nha', 21.1)]), isNull); // quá xa
+    expect(communityMatch(Wifi.from({'ssid': 'Nha'}), all), isNull); // chưa có vị trí
+    final linked = w.linked(all[1]);
+    expect([linked.shared, linked.community!.id, linked.ssid, linked.hasPassword], [null, 2, 'Nha', true]);
+    expect(pinIcon(linked), 'pin-wrong'); // ghim mạng trong lịch sử cũng đổi màu theo báo cáo
+  });
+
+  test('đọc báo cáo từ máy chủ', () {
+    final n = SharedNetwork.fromJson({
+      'id': 1, 'ssid': 'S', 'password': 'p', 'updatedAt': '2026-12-12T00:00:00Z',
+      'reports': {'weak': 3, 'wrongPassword': 1, 'gone': 2}, 'myReport': 'gone',
+    });
+    expect([n.weakReports, n.wrongPasswordReports, n.goneReports, n.myReport], [3, 1, 2, 'gone']);
+    expect([n.weak, n.wrongPassword, n.maybeGone], [true, true, true]);
+    expect(n.copyWith(upvotes: 1).goneReports, 2);
+    expect(SharedNetwork.fromJson({'id': 1, 'ssid': 'S', 'updatedAt': ''}).weakReports, 0);
+  });
+
   test('chạm cụm: sát nhau thì mở danh sách, còn lại phóng to', () {
     expect(listInsteadOfZoom(3, 19), isTrue);
     expect(listInsteadOfZoom(3, 14), isFalse);
@@ -414,6 +467,10 @@ void main() {
     expect(map.view.onArea, isNotNull);
     map.view.onSelect([map.view.points[1]]);
     await t.pumpAndSettle();
+    // Vote và báo cáo nằm ngay trên thanh nổi, không phải mở chi tiết.
+    expect(find.text('Báo cáo'), findsOneWidget);
+    expect(find.byTooltip('Hữu ích'), findsOneWidget);
+    expect(find.byTooltip('Không dùng được'), findsOneWidget);
     await t.tap(find.byTooltip('Chi tiết'));
     await t.pumpAndSettle();
     expect(find.textContaining('3 người đã vào được'), findsOneWidget);
@@ -421,7 +478,22 @@ void main() {
     await t.tap(find.byTooltip('Hiện mật khẩu'));
     await t.pump();
     expect(find.text('pass1234'), findsOneWidget);
-    expect(find.text('Báo cáo'), findsOneWidget);
+    expect(find.text('Báo cáo'), findsOneWidget); // chỉ trên thanh, thẻ chi tiết không lặp lại
+    Navigator.of(t.element(find.text('pass1234'))).pop();
+    await t.pumpAndSettle();
+    // Mạng trong lịch sử trùng bản ghi cộng đồng: thanh cũng có vote / báo cáo.
+    community.value = [
+      ...community.value,
+      SharedNetwork(id: 10, ssid: 'Nha', password: 'x12345678', security: 'WPA2', lat: 21.0001, lng: 105.8,
+          successCount: 1, updatedAt: DateTime(2026, 12, 11), mine: true),
+    ];
+    await t.pumpAndSettle();
+    map.view.onSelect([map.view.points[0]]);
+    await t.pumpAndSettle();
+    expect(map.view.points[0].match?.id, 10);
+    expect(find.byTooltip('Hữu ích'), findsOneWidget);
+    map.view.onSelect([map.view.points.firstWhere((w) => w.ssid == 'Cafe')]);
+    await t.pumpAndSettle();
     // Mạng bị ẩn sau báo cáo: biến khỏi bản đồ và bỏ chọn.
     community.value = const [];
     await t.pumpAndSettle();

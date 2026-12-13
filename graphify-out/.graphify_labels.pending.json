@@ -8,7 +8,7 @@
   "6": "nearby_page.dart",
   "7": "main.dart",
   "8": ".handle",
-  "9": "wifi_qr.dart",
+  "9": "package:flutter/services.dart",
   "10": "pubspec.yaml",
   "11": "route_bar.dart",
   "12": "Advisor",
@@ -44,7 +44,8 @@
   "42": "State",
   "43": "l10n.dart",
   "44": "password_book.dart",
-  "45": "places.dart",
-  "46": "BackendException",
+  "45": "MonitorService",
+  "46": "_SmartScanBannerState",
+  "47": "BackendException",
   "49": "MapPage"
 }

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'auth.dart';
 import 'backend.dart';
+import 'device_id.dart';
 import 'wifi.dart';
 
 /// Mạng mà người dùng đang chia sẻ lên bản đồ chung: tên Wi-Fi -> id trên backend.
@@ -187,6 +188,24 @@ List<Wifi> communityWifis(List<SharedNetwork> all, Iterable<Wifi> local) {
   ];
 }
 
+/// Bản ghi cộng đồng ứng với mạng [w] trong lịch sử: cùng tên, gần nhất trong [maxMeters].
+/// Ưu tiên bản ghi người dùng đang chia sẻ ([mine]: tên -> id).
+SharedNetwork? communityMatch(Wifi w, Iterable<SharedNetwork> all, {Map<String, int> mine = const {}, double maxMeters = 500}) {
+  if (!w.hasLocation) return null;
+  SharedNetwork? best;
+  var bestD = maxMeters;
+  for (final n in all) {
+    if (n.ssid != w.ssid || n.lat == null || n.lng == null) continue;
+    if (mine[w.ssid] == n.id) return n;
+    final d = distanceMeters((lat: w.lat!, lng: w.lng!), (lat: n.lat!, lng: n.lng!));
+    if (d <= bestD) {
+      best = n;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
 /// Thay một điểm trong bộ nhớ đệm bản đồ rồi báo cho các listener (ghim, thẻ).
 void _updateCache(SharedNetwork n) {
   if (!_cache.containsKey(n.id)) return;
@@ -222,15 +241,40 @@ Future<SharedNetwork?> voteShared(int id, int value) async {
   }
 }
 
-/// Báo mạng sai mật khẩu / không nên công khai; true nếu gửi được.
-Future<bool> reportShared(int id, String reason) async {
+enum ReportOutcome { ok, deleted, deviceUsed, failed }
+
+/// Báo cáo một mạng (mạng yếu / sai mật khẩu / không tồn tại).
+/// Trả về kết quả và bản ghi mới (để đổi màu ghim ngay).
+Future<(ReportOutcome, SharedNetwork?)> reportShared(int id, ReportReason reason) async {
   final t = authToken;
-  if (t == null) return false;
+  if (t == null) return (ReportOutcome.failed, null);
   try {
-    await _backend.report(t, id, reason);
-    dropCommunity(id);
-    return true;
+    final r = await _backend.report(t, id, reason, await deviceId()).timeout(const Duration(seconds: 20));
+    if (r.deleted) {
+      dropCommunity(id);
+      return (ReportOutcome.deleted, null);
+    }
+    _updateCache(r.network!);
+    return (ReportOutcome.ok, r.network);
+  } on BackendException catch (e) {
+    if (e.status == 409) return (ReportOutcome.deviceUsed, null);
+    if (e.status == 404) dropCommunity(id); // đã bị xoá
+    if (e.unauthorized) await signOut();
+    return (ReportOutcome.failed, null);
   } catch (_) {
-    return false;
+    return (ReportOutcome.failed, null);
+  }
+}
+
+/// Rút lại báo cáo của mình; trả về bản ghi mới hoặc null nếu lỗi.
+Future<SharedNetwork?> unreportShared(int id) async {
+  final t = authToken;
+  if (t == null) return null;
+  try {
+    final n = await _backend.unreport(t, id).timeout(const Duration(seconds: 20));
+    _updateCache(n);
+    return n;
+  } catch (_) {
+    return null;
   }
 }
