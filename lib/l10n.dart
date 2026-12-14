@@ -363,6 +363,7 @@ const translations = <String, (String, String)>{
     'Networks opened with this password',
     '이 비밀번호로 연결된 네트워크 수',
   ),
+  '{0} mạng': ('{0} networks', '네트워크 {0}개'),
   'Lưu cho mạng': ('Save for a network', '네트워크에 저장'),
   // Quên mạng
   'Quên mạng này': ('Forget this network', '이 네트워크 저장 안 함'),

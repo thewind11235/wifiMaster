@@ -25,10 +25,16 @@ class _PasswordTestDialogState extends State<_PasswordTestDialog> {
   String? _error;
   bool _cancelling = false;
   bool _stopped = false;
+  // Số mạng trong Lịch sử dùng mỗi mật khẩu — để hiện "đã dùng cho N mạng" ngay
+  // cạnh mật khẩu đang thử. Nạp một lần lúc mở hộp thoại.
+  Map<String, int> _counts = const {};
 
   @override
   void initState() {
     super.initState();
+    Api.passwordCounts().then((c) {
+      if (mounted) setState(() => _counts = c);
+    }).catchError((_) {});
     _start();
   }
 
@@ -123,7 +129,15 @@ class _PasswordTestDialogState extends State<_PasswordTestDialog> {
             const SizedBox(height: 8),
             _kv(context, tr('Đang thử mạng:'), ssid, null),
             const SizedBox(height: 4),
-            _kv(context, tr('Mật khẩu:'), pw.isEmpty ? '…' : pw, mono),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('Mật khẩu:'), style: theme.textTheme.bodySmall),
+              const SizedBox(width: 6),
+              Expanded(child: Text(pw.isEmpty ? '…' : pw, style: mono)),
+              if (pw.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                _usedCount(context, _counts[pw] ?? 0),
+              ],
+            ]),
           ],
         ],
         if (_found.isNotEmpty) ...[
@@ -146,6 +160,26 @@ class _PasswordTestDialogState extends State<_PasswordTestDialog> {
               ]),
             ),
         ],
+      ]),
+    );
+  }
+
+  // Số mạng trong Lịch sử đã dùng mật khẩu đang thử. >0: nhãn nổi bật kèm dấu tích;
+  // 0 (mật khẩu chưa từng dùng, vd suy từ tên mạng): chữ nhỏ xám.
+  Widget _usedCount(BuildContext context, int n) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    if (n <= 0) {
+      return Text(tr('{0} mạng', [0]), style: theme.textTheme.bodySmall?.copyWith(color: c.onSurfaceVariant));
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: c.primaryContainer, borderRadius: BorderRadius.circular(10)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.check_circle, size: 12, color: c.onPrimaryContainer),
+        const SizedBox(width: 3),
+        Text(tr('{0} mạng', [n]),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.onPrimaryContainer)),
       ]),
     );
   }
