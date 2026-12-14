@@ -1,7 +1,7 @@
 # Graph Report - wifiMasterz  (2026-12-14)
 
 ## Corpus Check
-- 56 files · ~46,800 words
+- 56 files · ~46,862 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 43 file(s) not represented in the graph (top: .xml 14, (none) 6, .plist 4)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3702a494`
+- Built from commit: `0425b53e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

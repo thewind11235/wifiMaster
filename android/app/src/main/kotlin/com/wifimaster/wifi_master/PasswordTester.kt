@@ -142,7 +142,11 @@ object PasswordTester {
             val plan = LinkedHashMap<String, List<String>>()
             var skippedPw = 0 // số mật khẩu bị NÉ nhờ nhớ đã-thử-sai trước đó (chỉ ghi log chẩn đoán)
             for (ssid in targets) {
+                // Thứ tự thử: mật khẩu có SỐ LẦN THÀNH CÔNG (số mạng đã dùng) cao nhất trước, rồi
+                // giảm dần. sortedByDescending ổn định nên trong nhóm cùng số (kể cả các mật khẩu
+                // suy từ tên mạng, vốn có số lần = 0) vẫn giữ thứ tự gốc: tên mạng trước, mẫu sau.
                 val allPws = LinkedHashSet<String>().apply { addAll(namePasswords(ssid)); addAll(loose) }
+                    .sortedByDescending { counts[it] ?: 0 }
                 val seen = failed[ssid]
                 val pws = if (seen == null) allPws.toList() else allPws.filter { pwKey(ssid, it) !in seen }
                 skippedPw += allPws.size - pws.size
