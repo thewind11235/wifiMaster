@@ -148,6 +148,19 @@ class WifiStore private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "wifi.
             buildList { while (c.moveToNext()) add(c.getString(0) to Vault.open(c.getString(1))) }
         }
 
+    /** Số mạng đã lưu dùng mỗi mật khẩu (mật khẩu -> số lần). Dùng để thống kê mật khẩu
+     *  mẫu nào mở được nhiều mạng nhất, và để ưu tiên thử chúng trước khi quét cho nhanh. */
+    fun passwordCounts(): Map<String, Int> {
+        val counts = HashMap<String, Int>()
+        readableDatabase.rawQuery("SELECT password FROM wifi WHERE password IS NOT NULL", null).use { c ->
+            while (c.moveToNext()) {
+                val p = Vault.open(c.getString(0))
+                if (p.isNotEmpty()) counts[p] = (counts[p] ?: 0) + 1
+            }
+        }
+        return counts
+    }
+
     /** Đọc một mảng JSON mật khẩu từ SharedPreferences("settings").[key]. */
     private fun jsonList(prefs: android.content.SharedPreferences, key: String): List<String> {
         val raw = prefs.getString(key, null) ?: return emptyList()

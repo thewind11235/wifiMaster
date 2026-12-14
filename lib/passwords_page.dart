@@ -22,6 +22,9 @@ class PasswordsPage extends StatefulWidget {
 
 class _PasswordsPageState extends State<PasswordsPage> {
   List<String>? _custom; // null = đang tải
+  // Số mạng trong Lịch sử đã mở được bằng mỗi mật khẩu (mật khẩu -> số lần).
+  // Dùng để hiện thống kê và xếp mật khẩu hay thành công lên đầu.
+  Map<String, int> _counts = const {};
 
   @override
   void initState() {
@@ -32,6 +35,10 @@ class _PasswordsPageState extends State<PasswordsPage> {
   Future<void> _load() async {
     final custom = await readLocalPasswordBook();
     if (mounted) setState(() => _custom = custom);
+    // Thống kê số lần thành công theo Lịch sử (các mạng đã lưu kèm mật khẩu).
+    Api.passwordCounts().then((c) {
+      if (mounted) setState(() => _counts = c);
+    }).catchError((_) {});
     // Danh sách thông dụng do máy chủ giữ: tải bản mới để chống trùng giống web.
     unawaited(refreshCommonPasswords().then((changed) {
       if (changed && mounted) setState(() {});
@@ -83,6 +90,34 @@ class _PasswordsPageState extends State<PasswordsPage> {
     child: Text(text, style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
   );
 
+  /// Xếp [list] theo số mạng mở được (nhiều nhất lên đầu); cùng số thì giữ thứ tự gốc.
+  List<String> _byCount(List<String> list) {
+    final indexed = [for (var i = 0; i < list.length; i++) (i, list[i])];
+    indexed.sort((a, b) {
+      final c = (_counts[b.$2] ?? 0).compareTo(_counts[a.$2] ?? 0);
+      return c != 0 ? c : a.$1.compareTo(b.$1);
+    });
+    return [for (final e in indexed) e.$2];
+  }
+
+  /// Nhãn số mạng đã mở được bằng mật khẩu (ẩn khi chưa mở được mạng nào).
+  Widget _countBadge(int n) {
+    final c = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tr('Số mạng đã mở được bằng mật khẩu này'),
+      child: Container(
+        margin: const EdgeInsets.only(right: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(color: c.primaryContainer, borderRadius: BorderRadius.circular(10)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.check_circle, size: 13, color: c.onPrimaryContainer),
+          const SizedBox(width: 3),
+          Text('$n', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.onPrimaryContainer)),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final custom = _custom;
@@ -119,6 +154,15 @@ class _PasswordsPageState extends State<PasswordsPage> {
                       ),
                     ),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                    child: Text(
+                      tr('Xếp theo số mạng mở được, nhiều nhất lên đầu. Khi quét, app cũng thử các mật khẩu này trước.'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
                   _header(tr('Đã lưu ({0})', [custom.length])),
                   if (custom.isEmpty)
                     Padding(
@@ -131,22 +175,23 @@ class _PasswordsPageState extends State<PasswordsPage> {
                       ),
                     )
                   else
-                    for (final p in custom) _customTile(p),
+                    for (final p in _byCount(custom)) _customTile(p, _counts[p] ?? 0),
                   _header(tr('Mật khẩu thông dụng ({0})', [commonPasswords.length])),
-                  for (final p in commonPasswords) _commonTile(p),
+                  for (final p in _byCount(commonPasswords)) _commonTile(p, _counts[p] ?? 0),
                 ],
               ),
             ),
     );
   }
 
-  Widget _customTile(String p) {
+  Widget _customTile(String p, int n) {
     final c = Theme.of(context).colorScheme;
     return ListTile(
       dense: true,
       leading: Icon(Icons.key, size: 20, color: c.primary),
       title: Text(p, style: const TextStyle(fontFamily: 'monospace')),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (n > 0) _countBadge(n),
         IconButton(
           tooltip: tr('Chép mật khẩu'),
           icon: const Icon(Icons.copy, size: 20),
@@ -162,17 +207,20 @@ class _PasswordsPageState extends State<PasswordsPage> {
     );
   }
 
-  Widget _commonTile(String p) {
+  Widget _commonTile(String p, int n) {
     final c = Theme.of(context).colorScheme;
     return ListTile(
       dense: true,
       leading: Icon(Icons.key_outlined, size: 20, color: c.onSurfaceVariant),
       title: Text(p, style: const TextStyle(fontFamily: 'monospace')),
-      trailing: IconButton(
-        tooltip: tr('Chép mật khẩu'),
-        icon: const Icon(Icons.copy, size: 20),
-        onPressed: () => _copyText(p),
-      ),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (n > 0) _countBadge(n),
+        IconButton(
+          tooltip: tr('Chép mật khẩu'),
+          icon: const Icon(Icons.copy, size: 20),
+          onPressed: () => _copyText(p),
+        ),
+      ]),
       onTap: () => _copyText(p),
     );
   }

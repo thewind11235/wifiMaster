@@ -125,6 +125,7 @@ class MainActivity : FlutterActivity() {
             }
             "list" -> bg(r) { store.list() }
             "password" -> { val s = str("ssid"); bg(r) { store.password(s) } }
+            "passwordCounts" -> bg(r) { store.passwordCounts() }
             "setPassword" -> { val s = str("ssid"); val p = str("password"); bg(r, true) { store.setPassword(s, p) } }
             "saveNetwork" -> {
                 val s = str("ssid"); val sec = c.argument<String>("security") ?: "WPA2"

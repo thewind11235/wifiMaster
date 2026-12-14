@@ -355,6 +355,14 @@ const translations = <String, (String, String)>{
   'Mật khẩu thông dụng': ('Common passwords', '자주 쓰이는 비밀번호'),
   'Mật khẩu thông dụng ({0})': ('Common passwords ({0})', '자주 쓰이는 비밀번호 ({0})'),
   'Tổng cộng {0} mật khẩu mẫu': ('{0} sample passwords in total', '샘플 비밀번호 총 {0}개'),
+  'Xếp theo số mạng mở được, nhiều nhất lên đầu. Khi quét, app cũng thử các mật khẩu này trước.': (
+    'Sorted by how many networks each opened, most first. The app also tries these first when scanning.',
+    '연결에 성공한 네트워크 수가 많은 순으로 정렬됩니다. 스캔할 때도 이 비밀번호들을 먼저 시도합니다.',
+  ),
+  'Số mạng đã mở được bằng mật khẩu này': (
+    'Networks opened with this password',
+    '이 비밀번호로 연결된 네트워크 수',
+  ),
   'Lưu cho mạng': ('Save for a network', '네트워크에 저장'),
   // Quên mạng
   'Quên mạng này': ('Forget this network', '이 네트워크 저장 안 함'),

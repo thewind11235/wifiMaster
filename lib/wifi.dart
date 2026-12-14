@@ -244,6 +244,12 @@ class Api {
   static Future<void> sync(Map<String, String> add, List<String> remove) =>
       _ch.invokeMethod('sync', {'add': add, 'remove': remove});
   static Future<String?> password(String ssid) => _ch.invokeMethod('password', {'ssid': ssid});
+  /// Số mạng đã lưu dùng mỗi mật khẩu (mật khẩu -> số lần). Dùng để thống kê
+  /// mật khẩu mẫu nào mở được nhiều mạng nhất và ưu tiên quét chúng trước.
+  static Future<Map<String, int>> passwordCounts() async {
+    final m = await _ch.invokeMapMethod<String, dynamic>('passwordCounts');
+    return {for (final e in (m ?? const {}).entries) e.key: (e.value as num).toInt()};
+  }
   static Future<void> setPassword(String ssid, String p) =>
       _ch.invokeMethod('setPassword', {'ssid': ssid, 'password': p});
   /// Thêm/cập nhật một mục trong sổ mật khẩu (giữ nguyên vị trí nếu đã có).

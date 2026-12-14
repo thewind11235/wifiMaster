@@ -112,10 +112,13 @@ object PasswordTester {
             val prefs = Prefs.of(ctx)
             // Mật khẩu mẫu để thử: sổ người dùng tự thêm, rồi tới mật khẩu thông dụng.
             // Gộp qua LinkedHashSet để bỏ trùng (vd 88888888 có ở cả hai) → không thử lại phí thời gian.
+            // Ưu tiên: mật khẩu từng mở được NHIỀU mạng (theo Lịch sử) thử trước cho nhanh ra kết quả;
+            // sortedByDescending ổn định nên các mật khẩu cùng số lần giữ nguyên thứ tự gốc.
+            val counts = store.passwordCounts()
             val loose = LinkedHashSet<String>().apply {
                 addAll(store.passwordList(prefs))
                 addAll(store.commonList(prefs))
-            }.toList()
+            }.toList().sortedByDescending { counts[it] ?: 0 }
             // Bộ nhớ mật khẩu-thất-bại, NHÓM THEO SSID: bỏ qua các mật khẩu đã thử sai cho đúng mạng đó.
             // Nhóm theo mạng để có thể xoá cache riêng từng Wi-Fi.
             val failed = loadFailed(prefs)

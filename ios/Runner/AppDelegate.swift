@@ -172,6 +172,12 @@ final class WifiBridge: NSObject, FlutterStreamHandler, CLLocationManagerDelegat
         return m
       })
     case "password": r(store.items[ssid]?.password)
+    case "passwordCounts":
+      var counts: [String: Int] = [:]
+      for w in store.items.values {
+        if let p = w.password, !p.isEmpty { counts[p, default: 0] += 1 }
+      }
+      r(counts)
     case "setPassword":
       let p = a["password"] as? String ?? ""
       store.edit(ssid) { $0.password = p.isEmpty ? nil : p }
