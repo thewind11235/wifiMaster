@@ -118,21 +118,9 @@ class _PasswordsPageState extends State<PasswordsPage> {
     );
   }
 
-  /// Mật khẩu hay dùng rút ra từ TOÀN BỘ Lịch sử: mật khẩu được đặt cho từ 2 mạng
-  /// trở lên, xếp theo số mạng (nhiều nhất lên đầu, cùng số thì theo bảng chữ cái).
-  List<MapEntry<String, int>> _frequent() {
-    final list = _counts.entries.where((e) => e.value >= 2).toList();
-    list.sort((a, b) {
-      final c = b.value.compareTo(a.value);
-      return c != 0 ? c : a.key.compareTo(b.key);
-    });
-    return list;
-  }
-
   @override
   Widget build(BuildContext context) {
     final custom = _custom;
-    final frequent = _frequent();
     return Scaffold(
       appBar: AppBar(title: Text(tr('Mật khẩu mẫu'))),
       floatingActionButton: FloatingActionButton.extended(
@@ -166,21 +154,8 @@ class _PasswordsPageState extends State<PasswordsPage> {
                       ),
                     ),
                   ),
-                  if (frequent.isNotEmpty) ...[
-                    _header(tr('Hay dùng trong Lịch sử ({0})', [frequent.length])),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                      child: Text(
-                        tr('Mật khẩu bạn đã đặt cho nhiều mạng. App ưu tiên thử các mật khẩu này trước khi quét.'),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    for (final e in frequent) _commonTile(e.key, e.value),
-                  ],
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                     child: Text(
                       tr('Xếp theo số mạng mở được, nhiều nhất lên đầu. Khi quét, app cũng thử các mật khẩu này trước.'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
