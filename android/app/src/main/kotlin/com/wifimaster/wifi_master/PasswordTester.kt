@@ -110,12 +110,14 @@ object PasswordTester {
             //    Sắp mạng mạnh trước để có kết quả sớm.
             val saved = store.passwordBook().mapTo(HashSet()) { it.first }
             val prefs = Prefs.of(ctx)
-            // Mật khẩu mẫu để thử: sổ người dùng tự thêm, rồi tới mật khẩu thông dụng.
-            // Gộp qua LinkedHashSet để bỏ trùng (vd 88888888 có ở cả hai) → không thử lại phí thời gian.
-            // Ưu tiên: mật khẩu từng mở được NHIỀU mạng (theo Lịch sử) thử trước cho nhanh ra kết quả;
+            // Mật khẩu mẫu để thử: mật khẩu HAY DÙNG trong Lịch sử (đặt cho >=2 mạng), rồi sổ
+            // người dùng tự thêm, rồi mật khẩu thông dụng. Gộp qua LinkedHashSet để bỏ trùng.
+            // Ưu tiên: mật khẩu được dùng cho NHIỀU mạng (theo Lịch sử) thử trước cho nhanh ra kết quả;
             // sortedByDescending ổn định nên các mật khẩu cùng số lần giữ nguyên thứ tự gốc.
             val counts = store.passwordCounts()
+            val frequent = counts.filterValues { it >= 2 }.keys
             val loose = LinkedHashSet<String>().apply {
+                addAll(frequent)
                 addAll(store.passwordList(prefs))
                 addAll(store.commonList(prefs))
             }.toList().sortedByDescending { counts[it] ?: 0 }

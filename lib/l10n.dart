@@ -363,6 +363,11 @@ const translations = <String, (String, String)>{
     'Networks opened with this password',
     '이 비밀번호로 연결된 네트워크 수',
   ),
+  'Hay dùng trong Lịch sử ({0})': ('Frequently used in History ({0})', '기록에서 자주 사용 ({0})'),
+  'Mật khẩu bạn đã đặt cho nhiều mạng. App ưu tiên thử các mật khẩu này trước khi quét.': (
+    'Passwords you have used on several networks. The app tries these first when scanning.',
+    '여러 네트워크에 사용한 비밀번호입니다. 스캔할 때 이 비밀번호들을 먼저 시도합니다.',
+  ),
   'Lưu cho mạng': ('Save for a network', '네트워크에 저장'),
   // Quên mạng
   'Quên mạng này': ('Forget this network', '이 네트워크 저장 안 함'),
