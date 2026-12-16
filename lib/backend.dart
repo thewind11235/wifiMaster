@@ -330,6 +330,24 @@ class BackendApi {
     return [for (final p in _decode(r) as List) p as String];
   }
 
+  /// The user's own saved-network backup (full records: ssid, password,
+  /// security, location, stats). Private to the owner.
+  Future<List<Map<String, dynamic>>> savedNetworks(String token) async {
+    final r = await _client.get(Uri.parse('$kBackendBaseUrl/backup/networks'), headers: _auth(token));
+    return [for (final m in _decode(r) as List) Map<String, dynamic>.from(m as Map)];
+  }
+
+  /// Merge the given records into the account backup (never destructive);
+  /// returns the full merged list.
+  Future<List<Map<String, dynamic>>> pushSavedNetworks(String token, List<Map<String, dynamic>> networks) async {
+    final r = await _client.put(
+      Uri.parse('$kBackendBaseUrl/backup/networks'),
+      headers: _auth(token, json: true),
+      body: jsonEncode({'networks': networks}),
+    );
+    return [for (final m in _decode(r) as List) Map<String, dynamic>.from(m as Map)];
+  }
+
   /// Validate a stored session token and return the current user.
   Future<AuthUser?> me(String token) async {
     final r = await _client.get(

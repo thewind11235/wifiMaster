@@ -217,6 +217,73 @@ class WifiStore private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "wifi.
         } finally { db.endTransaction() }
     }
 
+    /** Mọi bản ghi mạng kèm mật khẩu đã giải mã, để sao lưu lên máy chủ theo tài khoản.
+     *  Mật khẩu ở dạng rõ (chỉ truyền qua TLS tới máy chủ của chính người dùng). */
+    fun exportAll(): List<Map<String, Any?>> = readableDatabase.rawQuery(
+        """SELECT ssid, security, password, connected, lat, lng, accuracy, located, address, connects, drops, speed
+           FROM wifi""", null
+    ).use { c ->
+        buildList {
+            while (c.moveToNext()) add(
+                mapOf(
+                    "ssid" to c.getString(0),
+                    "security" to (c.getString(1) ?: ""),
+                    "password" to if (c.isNull(2)) null else runCatching { Vault.open(c.getString(2)) }.getOrNull(),
+                    "connected" to if (c.isNull(3)) null else c.getLong(3),
+                    "lat" to if (c.isNull(4)) null else c.getDouble(4),
+                    "lng" to if (c.isNull(5)) null else c.getDouble(5),
+                    "accuracy" to if (c.isNull(6)) null else c.getDouble(6),
+                    "located" to if (c.isNull(7)) null else c.getLong(7),
+                    "address" to c.getString(8),
+                    "connects" to c.getInt(9),
+                    "drops" to c.getInt(10),
+                    "speed" to if (c.isNull(11)) null else c.getDouble(11),
+                )
+            )
+        }
+    }
+
+    /** Khôi phục các bản ghi từ sao lưu máy chủ. Hợp nhất, không phá: một trường chỉ ghi đè khi
+     *  bản khôi phục có giá trị (mật khẩu/vị trí/địa chỉ null thì giữ nguyên bản đang có). */
+    fun importAll(items: List<Map<String, Any?>>) {
+        fun lng(v: Any?) = (v as? Number)?.toLong()
+        fun dbl(v: Any?) = (v as? Number)?.toDouble()
+        fun int(v: Any?) = (v as? Number)?.toInt()
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (m in items) {
+                val ssid = m["ssid"] as? String ?: continue
+                if (ssid.isEmpty()) continue
+                val cv = ContentValues().apply {
+                    (m["security"] as? String)?.takeIf { it.isNotEmpty() }?.let { put("security", it) }
+                    (m["password"] as? String)?.takeIf { it.isNotEmpty() }?.let { put("password", Vault.seal(it)) }
+                    lng(m["connected"])?.let { put("connected", it) }
+                    dbl(m["lat"])?.let { put("lat", it) }
+                    dbl(m["lng"])?.let { put("lng", it) }
+                    dbl(m["accuracy"])?.let { put("accuracy", it) }
+                    lng(m["located"])?.let { put("located", it) }
+                    (m["address"] as? String)?.let { put("address", it) }
+                    int(m["connects"])?.let { put("connects", it) }
+                    int(m["drops"])?.let { put("drops", it) }
+                    dbl(m["speed"])?.let { put("speed", it) }
+                }
+                // ContentValues rỗng (mạng không mật khẩu/vị trí): chỉ cần bảo đảm bản ghi tồn tại,
+                // không ghi đè gì — tránh cả lỗi "update với giá trị rỗng".
+                if (cv.size() == 0) {
+                    db.insertWithOnConflict(
+                        "wifi", null,
+                        ContentValues().apply { put("ssid", ssid); put("security", (m["security"] as? String) ?: "") },
+                        SQLiteDatabase.CONFLICT_IGNORE,
+                    )
+                } else {
+                    upsert(ssid, cv, db)
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
     /** [items]: (ssid, security, password?). Không xoá mật khẩu cũ nếu bản nhập không có. */
     fun import(items: List<Triple<String, String, String?>>) {
         val db = writableDatabase

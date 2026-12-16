@@ -10,8 +10,10 @@ import 'history_page.dart';
 import 'l10n.dart';
 import 'map_page.dart';
 import 'nearby_page.dart';
+import 'neon_theme.dart';
 import 'password_book.dart';
 import 'routes.dart';
+import 'saved_sync.dart';
 import 'settings_page.dart';
 import 'sharing.dart';
 import 'wifi.dart';
@@ -24,7 +26,10 @@ Future<void> main() async {
     // Giữ ngôn ngữ hệ thống.
   }
   unawaited(pushCommonPasswords());
-  unawaited(initAuth().then((_) => syncPasswordBook()));
+  unawaited(initAuth().then((_) {
+    syncPasswordBook();
+    syncSavedNetworks();
+  }));
   initSharing();
   runApp(const App());
 }
@@ -32,22 +37,24 @@ Future<void> main() async {
 class App extends StatelessWidget {
   const App({super.key});
 
-  ThemeData _theme(Brightness b) => ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0E8C86), brightness: b),
-    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
-  );
-
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(valueListenable: language, builder: (_, _, _) => MaterialApp(
-    title: 'wifiMaster',
-    locale: Locale(languageCode),
-    supportedLocales: [for (final l in languages.keys) Locale(l)],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    debugShowCheckedModeBanner: false,
-    theme: _theme(Brightness.light),
-    darkTheme: _theme(Brightness.dark),
-    home: const Gate(),
-  ));
+  Widget build(BuildContext context) {
+    final neon = buildNeonTheme();
+    return ValueListenableBuilder(
+      valueListenable: language,
+      builder: (_, _, _) => MaterialApp(
+        title: 'wifiMaster',
+        locale: Locale(languageCode),
+        supportedLocales: [for (final l in languages.keys) Locale(l)],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        debugShowCheckedModeBanner: false,
+        theme: neon,
+        darkTheme: neon,
+        themeMode: ThemeMode.dark,
+        home: const Gate(),
+      ),
+    );
+  }
 }
 
 void toast(BuildContext context, String text) => ScaffoldMessenger.of(context)
@@ -191,7 +198,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _load();
+    if (state == AppLifecycleState.resumed) {
+      _load();
+      unawaited(syncSavedNetworks()); // kéo về mạng tài khoản có mà máy này thiếu
+    } else if (state == AppLifecycleState.paused) {
+      unawaited(backupSavedNetworks()); // ra nền: sao lưu các thay đổi mới nhất
+    }
   }
 
   @override
@@ -210,18 +222,53 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       appBar: AppBar(
         titleSpacing: 16,
         title: Row(children: [
-          Image.asset('assets/logo.png', width: 32, height: 32),
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: NeonColors.cyan.withValues(alpha: 0.55)),
+              boxShadow: neonGlow(NeonColors.cyan, blur: 10, alpha: 0.3),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: Image.asset('assets/logo.png', width: 28, height: 28),
+            ),
+          ),
           const SizedBox(width: 10),
-          const Text('wifiMaster', style: TextStyle(fontWeight: FontWeight.w700)),
+          Text(
+            'wifiMaster',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.4,
+              shadows: [Shadow(color: NeonColors.cyan.withValues(alpha: 0.45), blurRadius: 10)],
+            ),
+          ),
+          if (s?.ssid != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: NeonColors.green,
+                shape: BoxShape.circle,
+                boxShadow: neonGlow(NeonColors.green, blur: 8, alpha: 0.85),
+              ),
+            ),
+          ],
         ]),
         actions: [
           const AccountButton(),
           IconButton(
             tooltip: tr('Cài đặt'),
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(Icons.settings_outlined, color: NeonColors.textPrimary),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())),
           ),
+          const SizedBox(width: 4),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: NeonColors.cyan.withValues(alpha: 0.16)),
+        ),
       ),
       body: Column(children: [
         if (s != null && !s.permission)
@@ -244,20 +291,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ]),
         ),
       ]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) {
-        setState(() {
-          _tab = i;
-          if (i == 2) _mapOpened = true;
-        });
-        _updateHere(force: i == 2);
-      },
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.history), label: tr('Lịch sử')),
-          NavigationDestination(icon: const Icon(Icons.wifi_find_outlined), selectedIcon: const Icon(Icons.wifi_find), label: tr('Quanh đây')),
-          NavigationDestination(icon: const Icon(Icons.map_outlined), selectedIcon: const Icon(Icons.map), label: tr('Bản đồ')),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: NeonColors.cyan.withValues(alpha: 0.2))),
+        ),
+        child: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (i) {
+            setState(() {
+              _tab = i;
+              if (i == 2) _mapOpened = true;
+            });
+            _updateHere(force: i == 2);
+          },
+          destinations: [
+            NavigationDestination(icon: const Icon(Icons.history), label: tr('Lịch sử')),
+            NavigationDestination(icon: const Icon(Icons.wifi_find_outlined), selectedIcon: const Icon(Icons.wifi_find), label: tr('Quanh đây')),
+            NavigationDestination(icon: const Icon(Icons.map_outlined), selectedIcon: const Icon(Icons.map), label: tr('Bản đồ')),
+          ],
+        ),
       ),
     );
   }
@@ -270,13 +322,23 @@ class _Notice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
     return Container(
-      color: c.errorContainer,
-      padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: NeonColors.red.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: NeonColors.red.withValues(alpha: 0.55)),
+      ),
       child: Row(children: [
-        Expanded(child: Text(text, style: TextStyle(color: c.onErrorContainer))),
-        TextButton(onPressed: onTap, child: Text(action)),
+        const Icon(Icons.warning_amber_rounded, color: NeonColors.red, size: 20),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: const TextStyle(color: NeonColors.textPrimary, fontSize: 13))),
+        TextButton(
+          onPressed: onTap,
+          style: TextButton.styleFrom(foregroundColor: NeonColors.cyan),
+          child: Text(action),
+        ),
       ]),
     );
   }

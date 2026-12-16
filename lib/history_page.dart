@@ -5,6 +5,7 @@ import 'account.dart';
 import 'auth.dart';
 import 'l10n.dart';
 import 'main.dart';
+import 'neon_theme.dart';
 import 'places.dart';
 import 'routes.dart';
 import 'share_page.dart';
@@ -27,6 +28,7 @@ class HistoryPage extends StatefulWidget {
 
 class _HistoryPageState extends State<HistoryPage> {
   String _query = '';
+  final _searchCtl = TextEditingController();
   bool _syncing = false;
 
   // Load dần: chỉ dựng [_pageSize] thẻ đầu, cuộn gần cuối thì nạp thêm một trang nữa.
@@ -44,6 +46,7 @@ class _HistoryPageState extends State<HistoryPage> {
 
   @override
   void dispose() {
+    _searchCtl.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -141,12 +144,16 @@ class _HistoryPageState extends State<HistoryPage> {
     final shown = list.length <= _visible ? list : list.sublist(0, _visible);
     final hasMore = list.length > shown.length;
 
+    final withPw = widget.wifis.where((w) => w.hasPassword).length;
+    final withLoc = widget.wifis.where((w) => w.hasLocation).length;
+
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
         child: Row(children: [
           Expanded(
             child: TextField(
+              controller: _searchCtl,
               // Đổi từ khoá thì xem lại từ đầu danh sách (nạp lại trang đầu).
               onChanged: (v) => setState(() {
                 _query = v;
@@ -154,47 +161,89 @@ class _HistoryPageState extends State<HistoryPage> {
               }),
               decoration: InputDecoration(
                 hintText: tr('Tìm trong {0} mạng', [widget.wifis.length]),
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: const Icon(Icons.search, size: 20),
+                suffixIcon: _query.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () {
+                          _searchCtl.clear();
+                          setState(() {
+                            _query = '';
+                            _visible = _pageSize;
+                          });
+                        },
+                      )
+                    : null,
                 isDense: true,
                 filled: true,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: NeonColors.border)),
               ),
             ),
           ),
-          if (authConfigured)
-            IconButton(
+          if (authConfigured) ...[
+            const SizedBox(width: 8),
+            _ToolbarIconBtn(
               tooltip: tr('Chọn mạng để chia sẻ'),
-              icon: const Icon(Icons.public),
+              icon: const Icon(Icons.public, size: 20, color: NeonColors.purple),
+              accent: NeonColors.purple,
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SharePage())),
             ),
-          if (Theme.of(context).platform == TargetPlatform.android)
-            IconButton(
+          ],
+          if (Theme.of(context).platform == TargetPlatform.android) ...[
+            const SizedBox(width: 8),
+            _ToolbarIconBtn(
               tooltip: tr('Đồng bộ Wi-Fi từ máy'),
               icon: _syncing
-                  ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.sync_rounded),
+                  ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.sync_rounded, size: 20, color: NeonColors.cyan),
+              accent: NeonColors.cyan,
               onPressed: _syncing ? null : _sync,
             ),
+          ],
         ]),
       ),
+      if (widget.wifis.isNotEmpty && q.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          child: Row(children: [
+            _StatChip(icon: Icons.wifi_rounded, value: '${widget.wifis.length}', color: NeonColors.cyan),
+            const SizedBox(width: 8),
+            _StatChip(icon: Icons.key_rounded, value: '$withPw', color: NeonColors.green),
+            const SizedBox(width: 8),
+            _StatChip(icon: Icons.place_rounded, value: '$withLoc', color: NeonColors.purple),
+          ]),
+        ),
       Expanded(
         child: RefreshIndicator(
+          color: NeonColors.cyan,
+          backgroundColor: NeonColors.surfaceHigh,
           onRefresh: widget.onRefresh,
           child: list.isEmpty
               ? ListView(children: [
                   Padding(
-                    padding: const EdgeInsets.all(48),
-                    child: Text(
-                      q.isEmpty
-                          ? tr('Chưa có Wi-Fi nào.\nKết nối một mạng, app sẽ lưu lại kèm vị trí.')
-                          : tr('Không tìm thấy mạng nào.'),
-                      textAlign: TextAlign.center,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(32, 64, 32, 32),
+                    child: Column(children: [
+                      NeonIconBox(
+                        icon: q.isEmpty ? Icons.wifi_tethering_rounded : Icons.search_off_rounded,
+                        color: NeonColors.cyan,
+                        size: 64,
+                        iconSize: 32,
+                        glow: true,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        q.isEmpty
+                            ? tr('Chưa có Wi-Fi nào.\nKết nối một mạng, app sẽ lưu lại kèm vị trí.')
+                            : tr('Không tìm thấy mạng nào.'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: NeonColors.textSecondary, height: 1.5),
+                      ),
+                    ]),
                   ),
                 ])
               : ListView.builder(
                   controller: _scroll,
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 20),
                   // Thêm 1 ô ở cuối làm chỉ báo "đang nạp thêm" khi còn mạng chưa hiện.
                   itemCount: shown.length + (hasMore ? 1 : 0),
                   itemBuilder: (_, i) {
@@ -402,73 +451,154 @@ class _WifiCardState extends State<WifiCard> {
   }
 
   Widget _card(BuildContext context, ColorScheme c, TextStyle small, bool shared) {
-    return Card(
-      elevation: 0,
-      color: widget.connected ? c.primaryContainer : c.surfaceContainer,
-      margin: const EdgeInsets.symmetric(vertical: 5),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 4, 10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Flexible(child: Text(w.ssid, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-                  if (shared)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 6),
-                      child: Tooltip(
-                        message: tr('Đang chia sẻ lên bản đồ'),
-                        child: Icon(Icons.public, size: 16, color: c.primary),
-                      ),
-                    ),
-                ]),
-                Text(
-                  [
-                    securityLabel(w.security),
-                    if (widget.connected) tr('Đang kết nối') else if (w.connected != null) timeLabel(w.connected!),
-                  ].join(' · '),
-                  style: small,
+    final isOpen = w.security == 'OPEN' || w.security == 'OWE';
+    final accent = widget.connected
+        ? NeonColors.green
+        : w.hasPassword
+        ? NeonColors.cyan
+        : isOpen
+        ? NeonColors.purple
+        : null;
+
+    return NeonCard(
+      accent: accent,
+      glow: widget.connected,
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          NeonIconBox(
+            icon: widget.connected
+                ? Icons.wifi_rounded
+                : w.hasPassword
+                ? Icons.wifi_lock_rounded
+                : isOpen
+                ? Icons.wifi_rounded
+                : Icons.wifi_outlined,
+            color: accent ?? NeonColors.textSecondary,
+            size: 40,
+            iconSize: 20,
+            glow: widget.connected,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(
+                  child: Text(
+                    w.ssid,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: NeonColors.textPrimary),
+                  ),
                 ),
-              ]),
-            ),
-            wifiShareSlot(context, w),
-            IconButton(tooltip: tr('Chép tên'), icon: const Icon(Icons.copy, size: 20), onPressed: _copyName),
-            PopupMenuButton<VoidCallback>(
-              onSelected: (f) => f(),
-              itemBuilder: (_) => [
-                PopupMenuItem(value: _edit, child: Text(w.hasPassword ? tr('Sửa mật khẩu') : tr('Thêm mật khẩu'))),
-                // Android không cho app quên mạng của máy.
-                if (Theme.of(context).platform == TargetPlatform.iOS)
-                  PopupMenuItem(value: _forget, child: Text(tr('Quên mạng này'))),
                 if (shared)
-                  PopupMenuItem(value: _unshare, child: Text(tr('Ngừng chia sẻ')))
-                else if (authConfigured && canShare(w))
-                  PopupMenuItem(value: _share, child: Text(tr('Chia sẻ lên bản đồ'))),
-                PopupMenuItem(value: _delete, child: Text(tr('Xoá khỏi lịch sử'))),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: Tooltip(
+                      message: tr('Đang chia sẻ lên bản đồ'),
+                      child: const Icon(Icons.public, size: 15, color: NeonColors.purple),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 3),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (widget.connected)
+                    NeonBadge(text: tr('Đang kết nối'), color: NeonColors.green, solid: true),
+                  Text(
+                    [
+                      securityLabel(w.security),
+                      if (!widget.connected && w.connected != null) timeLabel(w.connected!),
+                    ].join(' · '),
+                    style: small,
+                  ),
+                ],
+              ),
+            ]),
+          ),
+          wifiShareSlot(context, w),
+          IconButton(
+            tooltip: tr('Chép tên'),
+            icon: const Icon(Icons.copy_rounded, size: 19, color: NeonColors.textSecondary),
+            onPressed: _copyName,
+          ),
+          PopupMenuButton<VoidCallback>(
+            iconColor: NeonColors.textSecondary,
+            onSelected: (f) => f(),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: _edit, child: Text(w.hasPassword ? tr('Sửa mật khẩu') : tr('Thêm mật khẩu'))),
+              // Android không cho app quên mạng của máy.
+              if (Theme.of(context).platform == TargetPlatform.iOS)
+                PopupMenuItem(value: _forget, child: Text(tr('Quên mạng này'))),
+              if (shared)
+                PopupMenuItem(value: _unshare, child: Text(tr('Ngừng chia sẻ')))
+              else if (authConfigured && canShare(w))
+                PopupMenuItem(value: _share, child: Text(tr('Chia sẻ lên bản đồ'))),
+              PopupMenuItem(value: _delete, child: Text(tr('Xoá khỏi lịch sử'))),
+            ],
+          ),
+        ]),
+        const SizedBox(height: 10),
+        if (w.hasPassword)
+          Container(
+            margin: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+            decoration: BoxDecoration(
+              color: NeonColors.bg.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: NeonColors.border),
             ),
-          ]),
-          if (w.hasPassword)
-            Row(children: [
-              Icon(Icons.key, size: 18, color: c.onSurfaceVariant),
+            child: Row(children: [
+              const Icon(Icons.key_rounded, size: 16, color: NeonColors.cyan),
               const SizedBox(width: 8),
-              Expanded(child: Text(_shown ?? '••••••••', style: const TextStyle(fontFamily: 'monospace', fontSize: 15))),
+              Expanded(
+                child: Text(
+                  _shown ?? '••••••••',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 14,
+                    fontWeight: _shown != null ? FontWeight.w600 : FontWeight.w400,
+                    color: _shown != null ? NeonColors.cyan : NeonColors.textSecondary,
+                    letterSpacing: _shown != null ? 0.5 : 2,
+                  ),
+                ),
+              ),
               IconButton(
                 tooltip: _shown == null ? tr('Hiện mật khẩu') : tr('Ẩn mật khẩu'),
-                icon: Icon(_shown == null ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20),
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  _shown == null ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                  size: 19,
+                  color: NeonColors.textSecondary,
+                ),
                 onPressed: _toggle,
               ),
-              IconButton(tooltip: tr('Chép mật khẩu'), icon: const Icon(Icons.copy, size: 20), onPressed: _copyPassword),
-            ])
-          else
-            Row(children: [
-              Icon(w.security == 'OPEN' || w.security == 'OWE' ? Icons.lock_open : Icons.key_off, size: 18, color: c.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Text(w.security == 'OPEN' || w.security == 'OWE' ? tr('Không cần mật khẩu') : tr('Chưa có mật khẩu'), style: small),
+              IconButton(
+                tooltip: tr('Chép mật khẩu'),
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.copy_rounded, size: 19, color: NeonColors.cyan),
+                onPressed: _copyPassword,
+              ),
             ]),
-          if (w.hasLocation)
-            InkWell(
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(left: 2, bottom: 2),
+            child: Row(children: [
+              Icon(isOpen ? Icons.lock_open_rounded : Icons.key_off_rounded, size: 16, color: NeonColors.textSecondary),
+              const SizedBox(width: 8),
+              Text(isOpen ? tr('Không cần mật khẩu') : tr('Chưa có mật khẩu'), style: small),
+            ]),
+          ),
+        if (w.hasLocation)
+          Padding(
+            padding: const EdgeInsets.only(top: 8, right: 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
               onTap: () {
                 final nav = widget.onShowOnMap;
                 if (nav != null) {
@@ -477,37 +607,46 @@ class _WifiCardState extends State<WifiCard> {
                   Api.openMap(w);
                 }
               },
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 8, 12, 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: NeonColors.cyan.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: NeonColors.cyan.withValues(alpha: 0.2)),
+                ),
                 child: Row(children: [
-                  Icon(Icons.place, size: 18, color: c.primary),
+                  const Icon(Icons.place, size: 16, color: NeonColors.cyan),
                   const SizedBox(width: 8),
                   Expanded(
                     child: ListenableBuilder(
                       listenable: routes,
-                      builder: (_, _) => Text(_place(), style: TextStyle(color: c.primary)),
+                      builder: (_, _) => Text(_place(), style: const TextStyle(color: NeonColors.cyan, fontSize: 13)),
                     ),
                   ),
+                  Icon(Icons.chevron_right_rounded, size: 18, color: NeonColors.cyan.withValues(alpha: 0.7)),
                 ]),
               ),
-            )
-          else if (widget.connected)
-            TextButton.icon(
-              onPressed: _locating ? null : _locate,
-              icon: const Icon(Icons.my_location, size: 18),
-              label: Text(_locating ? tr('Đang lấy vị trí…') : tr('Lấy vị trí hiện tại')),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Row(children: [
-                Icon(Icons.location_off_outlined, size: 18, color: c.onSurfaceVariant),
-                const SizedBox(width: 8),
-                Text(tr('Chưa có vị trí'), style: small),
-              ]),
             ),
-        ]),
-      ),
+          )
+        else if (widget.connected)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: TextButton.icon(
+              onPressed: _locating ? null : _locate,
+              icon: const Icon(Icons.my_location_rounded, size: 17),
+              label: Text(_locating ? tr('Đang lấy vị trí…') : tr('Lấy vị trí hiện tại')),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(top: 8, left: 2),
+            child: Row(children: [
+              const Icon(Icons.location_off_outlined, size: 16, color: NeonColors.textSecondary),
+              const SizedBox(width: 8),
+              Text(tr('Chưa có vị trí'), style: small),
+            ]),
+          ),
+      ]),
     );
   }
 }
@@ -562,5 +701,51 @@ class _PasswordDialogState extends State<PasswordDialog> {
       TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Huỷ'))),
       FilledButton(onPressed: _submit, child: Text(widget.action)),
     ],
+  );
+}
+
+class _ToolbarIconBtn extends StatelessWidget {
+  final String tooltip;
+  final Widget icon;
+  final Color accent;
+  final VoidCallback? onPressed;
+  const _ToolbarIconBtn({required this.tooltip, required this.icon, required this.accent, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      color: NeonColors.surfaceHigh,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: accent.withValues(alpha: 0.35)),
+    ),
+    child: IconButton(
+      tooltip: tooltip,
+      icon: icon,
+      onPressed: onPressed,
+      constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+      padding: EdgeInsets.zero,
+    ),
+  );
+}
+
+class _StatChip extends StatelessWidget {
+  final IconData icon;
+  final String value;
+  final Color color;
+  const _StatChip({required this.icon, required this.value, required this.color});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: color.withValues(alpha: 0.28)),
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 14, color: color),
+      const SizedBox(width: 5),
+      Text(value, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
+    ]),
   );
 }

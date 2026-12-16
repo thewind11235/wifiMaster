@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'backend.dart';
 import 'l10n.dart';
 import 'main.dart';
+import 'neon_theme.dart';
 import 'sharing.dart';
 import 'wifi.dart';
 import 'wifi_qr.dart';
@@ -79,71 +80,90 @@ class _CommunityCardState extends State<CommunityCard> {
     final c = Theme.of(context).colorScheme;
     final small = Theme.of(context).textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant);
     final n = _n;
-    return Card(
-      elevation: 0,
-      color: c.surfaceContainer,
+    return NeonCard(
+      accent: NeonColors.purple,
+      glow: true,
       margin: const EdgeInsets.symmetric(vertical: 5),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 4, 10),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(Icons.public, size: 20, color: c.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(w.ssid, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                Text(
-                  [
-                    securityLabel(w.security),
-                    tr('{0} người đã vào được', [n.successCount]),
-                    tr('Dùng gần nhất {0}', [timeLabel((n.lastConnectedAt ?? n.updatedAt).toLocal())]),
-                  ].join(' · '),
-                  style: small,
-                ),
-              ]),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const NeonIconBox(icon: Icons.public, color: NeonColors.purple, size: 40, iconSize: 20, glow: true),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(w.ssid, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: NeonColors.textPrimary)),
+              const SizedBox(height: 2),
+              Text(
+                [
+                  securityLabel(w.security),
+                  tr('{0} người đã vào được', [n.successCount]),
+                  tr('Dùng gần nhất {0}', [timeLabel((n.lastConnectedAt ?? n.updatedAt).toLocal())]),
+                ].join(' · '),
+                style: small,
+              ),
+            ]),
+          ),
+          wifiShareSlot(context, w),
+          IconButton(
+            tooltip: tr('Chép tên'),
+            icon: const Icon(Icons.copy_rounded, size: 19, color: NeonColors.textSecondary),
+            onPressed: () => _copy(w.ssid, tr('Đã chép tên Wi-Fi')),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        if (w.hasPassword)
+          Container(
+            margin: const EdgeInsets.only(right: 6),
+            padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+            decoration: BoxDecoration(
+              color: NeonColors.bg.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: NeonColors.border),
             ),
-            wifiShareSlot(context, w),
-            IconButton(
-              tooltip: tr('Chép tên'),
-              icon: const Icon(Icons.copy, size: 20),
-              onPressed: () => _copy(w.ssid, tr('Đã chép tên Wi-Fi')),
-            ),
-          ]),
-          if (w.hasPassword)
-            Row(children: [
-              Icon(Icons.key, size: 18, color: c.onSurfaceVariant),
+            child: Row(children: [
+              const Icon(Icons.key_rounded, size: 16, color: NeonColors.cyan),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(_show ? _password : '••••••••', style: const TextStyle(fontFamily: 'monospace', fontSize: 15)),
+                child: Text(
+                  _show ? _password : '••••••••',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 14,
+                    color: _show ? NeonColors.cyan : NeonColors.textSecondary,
+                    fontWeight: _show ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
               ),
               IconButton(
                 tooltip: _show ? tr('Ẩn mật khẩu') : tr('Hiện mật khẩu'),
-                icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
+                visualDensity: VisualDensity.compact,
+                icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 19),
                 onPressed: () => setState(() => _show = !_show),
               ),
               IconButton(
                 tooltip: tr('Chép mật khẩu'),
-                icon: const Icon(Icons.copy, size: 20),
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.copy_rounded, size: 19, color: NeonColors.cyan),
                 onPressed: () => _copy(_password, tr('Đã chép mật khẩu')),
               ),
-            ])
-          else
-            Row(children: [
-              Icon(Icons.lock_open, size: 18, color: c.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Text(tr('Không cần mật khẩu'), style: small),
             ]),
-          const SizedBox(height: 4),
-          Wrap(spacing: 8, runSpacing: 4, children: [
-            FilledButton.icon(
-              onPressed: _busy || !w.shareable ? null : _connect,
-              icon: const Icon(Icons.wifi, size: 18),
-              label: Text(_busy ? tr('Đang kết nối…') : tr('Kết nối')),
-            ),
-            if (!n.mine) TextButton(onPressed: _confirm, child: Text(tr('Tôi đã vào được'))),
+          )
+        else
+          Row(children: [
+            const Icon(Icons.lock_open_rounded, size: 16, color: NeonColors.green),
+            const SizedBox(width: 8),
+            Text(tr('Không cần mật khẩu'), style: small),
           ]),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          FilledButton.icon(
+            onPressed: _busy || !w.shareable ? null : _connect,
+            icon: const Icon(Icons.wifi_rounded, size: 18),
+            label: Text(_busy ? tr('Đang kết nối…') : tr('Kết nối')),
+          ),
+          if (!n.mine) OutlinedButton(onPressed: _confirm, child: Text(tr('Tôi đã vào được'))),
         ]),
-      ),
+      ]),
     );
   }
 }

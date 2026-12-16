@@ -4,6 +4,7 @@ import 'package:qr/qr.dart';
 
 import 'l10n.dart';
 import 'main.dart';
+import 'neon_theme.dart';
 import 'wifi.dart';
 
 /// Nội dung mã QR Wi-Fi chuẩn, camera của Android và iPhone đều hiểu.
@@ -20,20 +21,13 @@ Widget wifiShareSlot(BuildContext context, Wifi w, {double iconSize = 20, VoidCa
   if (!w.shareable) return const SizedBox.shrink();
   if (!w.hasPassword) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: Text(
-        'Free',
-        style: TextStyle(
-          color: Theme.of(context).colorScheme.primary,
-          fontWeight: FontWeight.w600,
-          fontSize: 14,
-        ),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: const NeonBadge(text: 'Free', color: NeonColors.green),
     );
   }
   return IconButton(
     tooltip: tr('Mã QR chia sẻ'),
-    icon: Icon(Icons.qr_code_rounded, size: iconSize),
+    icon: Icon(Icons.qr_code_rounded, size: iconSize, color: NeonColors.cyan),
     onPressed: onQr ?? () => showWifiQr(context, w),
   );
 }
@@ -57,19 +51,43 @@ Future<void> showWifiQr(BuildContext context, Wifi w) async {
     isScrollControlled: true,
     useSafeArea: true,
     builder: (c) => SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(w.ssid, textAlign: TextAlign.center, style: Theme.of(c).textTheme.titleLarge),
+        Text(
+          w.ssid,
+          textAlign: TextAlign.center,
+          style: Theme.of(c).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        ),
         if (password != null && password.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          SelectableText(
-            tr('Mật khẩu: {0}', [password]),
-            textAlign: TextAlign.center,
-            style: Theme.of(c).textTheme.titleMedium?.copyWith(fontFamily: 'monospace'),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: NeonColors.bg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: NeonColors.cyan.withValues(alpha: 0.35)),
+            ),
+            child: SelectableText(
+              tr('Mật khẩu: {0}', [password]),
+              textAlign: TextAlign.center,
+              style: Theme.of(c).textTheme.titleMedium?.copyWith(
+                fontFamily: 'monospace',
+                color: NeonColors.cyan,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
-        const SizedBox(height: 16),
-        ClipRRect(borderRadius: BorderRadius.circular(16), child: QrView(code)),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: NeonColors.cyan.withValues(alpha: 0.65), width: 1.5),
+            boxShadow: neonGlow(NeonColors.cyan, blur: 24, alpha: 0.3),
+          ),
+          child: ClipRRect(borderRadius: BorderRadius.circular(16), child: QrView(code)),
+        ),
       ]),
     ),
   );

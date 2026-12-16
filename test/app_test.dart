@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -19,6 +18,7 @@ import 'package:wifi_master/password_book.dart';
 import 'package:wifi_master/passwords_page.dart';
 import 'package:wifi_master/places.dart';
 import 'package:wifi_master/routes.dart';
+import 'package:wifi_master/scan_page.dart';
 import 'package:wifi_master/share_page.dart';
 import 'package:wifi_master/sharing.dart';
 import 'package:wifi_master/wifi.dart';
@@ -791,6 +791,10 @@ void main() {
     expect([for (final x in out) x.ssid], ['DangDung', 'Biet', 'Xa', 'Gan']);
   });
 
+  // Mô phỏng native phát một sự kiện trên EventChannel wifimaster/test (progress/found/done).
+  Future<void> emitTest(WidgetTester t, Map<String, Object?> event) => t.binding.defaultBinaryMessenger
+      .handlePlatformMessage('wifimaster/test', const StandardMethodCodec().encodeSuccessEnvelope(event), (_) {});
+
   testWidgets('quanh đây: mạng đã biết lên đầu, nút quét thông minh', (t) async {
     final m = t.binding.defaultBinaryMessenger;
     m.setMockMethodCallHandler(const MethodChannel('wifimaster/events'), (_) async => null);
@@ -808,9 +812,9 @@ void main() {
         {'ssid': 'Nha', 'security': 'WPA2', 'level': 1},
         {'ssid': 'Biet', 'security': 'WPA2', 'level': 2},
       ],
-      'testPasswords' => [
-        {'ssid': 'La', 'password': 'matkhau123', 'status': 'matched'},
-      ],
+      'scanReadiness' => 'ok',
+      'scanState' => <String, Object?>{'running': false, 'paused': false},
+      'testPasswords' => null,
       _ => null,
     });
     await t.pumpWidget(const App());
@@ -824,13 +828,21 @@ void main() {
     expect(y('Quan'), lessThan(y('La'))); // tín hiệu mạnh trước
     await t.tap(find.text('Quét thông minh'));
     await t.pumpAndSettle();
-    expect(find.text('Đã biết 2 mạng, xếp lên đầu theo tín hiệu'), findsOneWidget);
-    // Smart scan bao gồm luôn dò mật khẩu: hộp thoại kết quả hiện lên.
+    // Nút mở màn hình quét: màn chọn mạng chỉ đưa vào mạng thử được (La), không có Nha/Biet/Quan.
+    expect(find.text('Quét mật khẩu'), findsOneWidget);
+    expect(find.text('La'), findsOneWidget);
+    await t.tap(find.text('Quét 1 mạng'));
+    await t.pump();
+    await t.pump();
+    await emitTest(t, {
+      'type': 'done',
+      'results': [
+        {'ssid': 'La', 'password': 'matkhau123', 'status': 'matched'},
+      ],
+    });
+    await t.pumpAndSettle();
     expect(find.text('Mật khẩu đúng'), findsOneWidget);
     expect(find.text('matkhau123'), findsOneWidget);
-    await t.tap(find.text('Đóng'));
-    await t.pumpAndSettle();
-    await t.pumpAndSettle(const Duration(seconds: 3));
   });
 
   testWidgets('quanh đây: không hiện nút lưu mật khẩu nhanh', (t) async {
@@ -1000,68 +1012,70 @@ void main() {
     await t.pumpAndSettle(const Duration(seconds: 3));
   });
 
+  Nearby wpa(String s) => Nearby.from({'ssid': s, 'security': 'WPA2', 'level': 3});
+
   testWidgets('thử mật khẩu: hiện kết quả đúng và sai', (t) async {
     final m = t.binding.defaultBinaryMessenger;
     m.setMockMethodCallHandler(const MethodChannel('wifimaster/test'), (_) async => null);
     m.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async => switch (c.method) {
-      'testPasswords' => [
+      'scanReadiness' => 'ok', // Wi-Fi bật + có 4G nên được phép quét
+      'scanState' => <String, Object?>{'running': false, 'paused': false},
+      'testPasswords' => null, // bắt đầu quét (chạy nền); kết quả đến qua sự kiện 'done'
+      _ => null,
+    });
+    await t.pumpWidget(MaterialApp(home: ScanPage(networks: [wpa('Nha'), wpa('Quan')])));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Quét 2 mạng'));
+    await t.pump();
+    await t.pump();
+    await emitTest(t, {
+      'type': 'done',
+      'results': [
         {'ssid': 'Nha', 'password': 'matkhau123', 'status': 'matched'},
         {'ssid': 'Quan', 'password': 'saibet', 'status': 'wrong'},
       ],
-      _ => null,
     });
-    final status = Status.from(
-      {'platform': 'android', 'ssid': null, 'permission': true, 'wifiOn': true, 'locationOn': true, 'monitor': true},
-    );
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: NearbyPage(status: status, wifis: const [], active: true))));
-    await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(OutlinedButton, 'Thử mật khẩu trong sổ'));
     await t.pumpAndSettle();
     expect(find.text('Mật khẩu đúng'), findsOneWidget);
     expect(find.text('Nha'), findsOneWidget);
     expect(find.text('matkhau123'), findsOneWidget);
     expect(find.text('1 mạng thử nhưng sai mật khẩu'), findsOneWidget);
-    await t.tap(find.text('Đóng'));
-    await t.pumpAndSettle();
-    expect(find.text('Tìm thấy 1 mật khẩu đúng'), findsOneWidget);
-    await t.pumpAndSettle(const Duration(seconds: 3));
   });
 
   testWidgets('thử mật khẩu: dừng giữa chừng vẫn giữ kết quả đã có', (t) async {
     final m = t.binding.defaultBinaryMessenger;
-    final cancelled = Completer<void>();
+    var cancelled = false;
     m.setMockMethodCallHandler(const MethodChannel('wifimaster/test'), (_) async => null);
     m.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async => switch (c.method) {
-      // Mô phỏng native: chỉ trả kết quả sau khi người dùng bấm Dừng, kèm những mạng đã thử xong.
-      'testPasswords' => await cancelled.future.then((_) => [
-        {'ssid': 'Nha', 'password': 'matkhau123', 'status': 'matched'},
-      ]),
-      'cancelTest' => () {
-        if (!cancelled.isCompleted) cancelled.complete();
-        return null;
-      }(),
+      'scanReadiness' => 'ok',
+      'scanState' => <String, Object?>{'running': false, 'paused': false},
+      'testPasswords' => null,
+      'cancelTest' => () { cancelled = true; return null; }(),
       _ => null,
     });
-    final status = Status.from(
-      {'platform': 'android', 'ssid': null, 'permission': true, 'wifiOn': true, 'locationOn': true, 'monitor': true},
-    );
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: NearbyPage(status: status, wifis: const [], active: true))));
+    await t.pumpWidget(MaterialApp(home: ScanPage(networks: [wpa('Nha')])));
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(OutlinedButton, 'Thử mật khẩu trong sổ'));
+    await t.tap(find.text('Quét 1 mạng'));
+    await t.pump();
     await t.pump();
     // Đang chạy: có nút Dừng, chưa có kết quả.
     expect(find.text('Dừng'), findsOneWidget);
     expect(find.text('Mật khẩu đúng'), findsNothing);
-    await t.tap(find.text('Dừng'));
+    await t.tap(find.byIcon(Icons.stop)); // nút điều khiển là icon, nhãn chỉ để mô tả
+    await t.pump();
+    expect(cancelled, isTrue);
+    // Native (mô phỏng): sau khi dừng, phát sự kiện done kèm mạng đã thử xong.
+    await emitTest(t, {
+      'type': 'done',
+      'results': [
+        {'ssid': 'Nha', 'password': 'matkhau123', 'status': 'matched'},
+      ],
+    });
     await t.pumpAndSettle();
     // Sau khi dừng: hiện mạng đã thử thành công, có ghi chú và nút Đóng.
     expect(find.text('Đã dừng. Các mật khẩu tìm được dưới đây đã lưu và dùng được.'), findsOneWidget);
     expect(find.text('matkhau123'), findsOneWidget);
     expect(find.text('Đóng'), findsOneWidget);
-    await t.tap(find.text('Đóng'));
-    await t.pumpAndSettle();
-    expect(find.text('Tìm thấy 1 mật khẩu đúng'), findsOneWidget);
-    await t.pumpAndSettle(const Duration(seconds: 3));
   });
 
   for (final (code, title, history) in [('en', 'Settings', 'History'), ('ko', '설정', '기록')]) {

@@ -5,6 +5,7 @@ import 'account.dart';
 import 'auth.dart';
 import 'l10n.dart';
 import 'main.dart';
+import 'neon_theme.dart';
 import 'sharing.dart';
 import 'wifi.dart';
 
@@ -123,14 +124,27 @@ class _SharePageState extends State<SharePage> {
     final progress = _progress;
     final c = Theme.of(context).colorScheme;
 
-    Widget item(Wifi w) => CheckboxListTile(
-      key: ValueKey(w.ssid),
-      controlAffinity: ListTileControlAffinity.leading,
-      value: _picked.contains(w.ssid),
-      title: Text(w.ssid),
-      subtitle: Text([securityLabel(w.security), ?w.address].join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
-      onChanged: _busy ? null : (v) => setState(() => v == true ? _picked.add(w.ssid) : _picked.remove(w.ssid)),
-    );
+    Widget item(Wifi w) {
+      final selected = _picked.contains(w.ssid);
+      return NeonCard(
+        accent: selected ? NeonColors.cyan : null,
+        margin: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+        radius: 14,
+        child: CheckboxListTile(
+          key: ValueKey(w.ssid),
+          controlAffinity: ListTileControlAffinity.leading,
+          value: selected,
+          title: Text(w.ssid, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(
+            [securityLabel(w.security), ?w.address].join(' · '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: NeonColors.textSecondary, fontSize: 12),
+          ),
+          onChanged: _busy ? null : (v) => setState(() => v == true ? _picked.add(w.ssid) : _picked.remove(w.ssid)),
+        ),
+      );
+    }
 
     final tail = <Widget>[
       if (shown.isEmpty)
@@ -139,6 +153,7 @@ class _SharePageState extends State<SharePage> {
           child: Text(
             can.isEmpty ? tr('Không có mạng nào để chia sẻ.') : tr('Không tìm thấy mạng nào.'),
             textAlign: TextAlign.center,
+            style: const TextStyle(color: NeonColors.textSecondary),
           ),
         ),
       if (cannot > 0)
@@ -150,20 +165,23 @@ class _SharePageState extends State<SharePage> {
           ),
         ),
       if (shared.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-          child: Text(
-            tr('Đang chia sẻ ({0})', [shared.length]),
-            style: TextStyle(color: c.primary, fontWeight: FontWeight.w600),
-          ),
+        NeonSectionHeader(
+          title: tr('Đang chia sẻ ({0})', [shared.length]),
+          color: NeonColors.purple,
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
         ),
       for (final s in shared)
-        ListTile(
-          leading: Icon(Icons.public, color: c.primary),
-          title: Text(s),
-          trailing: TextButton(
-            onPressed: _busy || _stopping.contains(s) ? null : () => _unshare(s),
-            child: Text(tr('Ngừng chia sẻ')),
+        NeonCard(
+          accent: NeonColors.purple,
+          margin: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+          radius: 14,
+          child: ListTile(
+            leading: const NeonIconBox(icon: Icons.public, color: NeonColors.purple, size: 36, iconSize: 18),
+            title: Text(s, style: const TextStyle(fontWeight: FontWeight.w600)),
+            trailing: TextButton(
+              onPressed: _busy || _stopping.contains(s) ? null : () => _unshare(s),
+              child: Text(tr('Ngừng chia sẻ')),
+            ),
           ),
         ),
       const SizedBox(height: 16),

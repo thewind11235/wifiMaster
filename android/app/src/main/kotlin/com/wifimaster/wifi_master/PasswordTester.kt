@@ -43,15 +43,31 @@ object PasswordTester {
 
     @Volatile private var running = false
     private val cancelled = AtomicBoolean(false)
+    // Điều khiển người dùng trong lúc quét: tạm dừng, sang mạng kế, lùi mạng trước.
+    @Volatile private var paused = false
+    private val skip = AtomicBoolean(false)
+    private val back = AtomicBoolean(false)
     private val dbg = StringBuilder() // nhật ký chẩn đoán, ghi ra file getExternalFilesDir/pt_debug.txt
 
-    fun cancel() { cancelled.set(true) }
+    fun cancel() { cancelled.set(true); paused = false }
+    fun pause() { paused = true }
+    fun resume() { paused = false }
+    fun skipNetwork() { skip.set(true); paused = false }     // Mạng kế
+    fun previousNetwork() { back.set(true); paused = false } // Mạng trước
+
+    /** Chờ trong lúc tạm dừng; trả false nếu bị huỷ (để thoát hẳn). */
+    private fun waitWhilePaused(): Boolean {
+        while (paused && !cancelled.get() && !skip.get() && !back.get()) Thread.sleep(200)
+        return !cancelled.get()
+    }
 
     /**
-     * Chạy test trên luồng nền. [onProgress] báo tiến độ, [onDone] gọi đúng một lần với kết quả cuối.
+     * Chạy test trên luồng nền. [targets] là danh sách SSID cần quét (null/rỗng = mọi mạng WPA đang
+     * thấy chưa có mật khẩu). [onProgress] báo tiến độ, [onDone] gọi đúng một lần với kết quả cuối.
      */
     fun run(
         ctx: Context,
+        targets: List<String>? = null,
         onProgress: (done: Int, total: Int, current: String, password: String, pwDone: Int, pwTotal: Int) -> Unit,
         onFound: (ssid: String, password: String) -> Unit,
         onDone: (List<Result>) -> Unit,
@@ -59,9 +75,13 @@ object PasswordTester {
         if (running) { onDone(listOf(Result("", "", Status.ERROR, "busy"))); return@execute }
         running = true
         cancelled.set(false)
+        paused = false
+        skip.set(false)
+        back.set(false)
+        val onlyTargets = targets?.filter { it.isNotEmpty() }?.toHashSet()?.takeIf { it.isNotEmpty() }
         dbg.setLength(0)
         dbg.appendLine("=== PasswordTester run @${System.currentTimeMillis()} ===")
-        val results = mutableListOf<Result>()
+        val results = LinkedHashMap<String, Result>() // theo SSID: revisit (lùi mạng) ghi đè, không nhân đôi
 
         // Nghe lỗi xác thực để bỏ cuộc ngay khi mật khẩu sai, thay vì chờ hết TIMEOUT.
         val authError = AtomicBoolean(false)
@@ -124,24 +144,25 @@ object PasswordTester {
             // Bộ nhớ mật khẩu-thất-bại, NHÓM THEO SSID: bỏ qua các mật khẩu đã thử sai cho đúng mạng đó.
             // Nhóm theo mạng để có thể xoá cache riêng từng Wi-Fi.
             val failed = loadFailed(prefs)
-            val targets = levelBySsid.keys
-                .filter { it !in saved }
+            // Chỉ quét các mạng người dùng chọn (nếu có); mặc định là mọi mạng WPA chưa có mật khẩu.
+            val targetList = levelBySsid.keys
+                .filter { it !in saved && (onlyTargets == null || it in onlyTargets) }
                 .sortedByDescending { levelBySsid[it] ?: Int.MIN_VALUE }
             // Log chẩn đoán (chỉ tên mạng, không log mật khẩu): vì sao một mạng được/không được dò.
-            dbg.appendLine("psk=${levelBySsid.size} savedPw=${saved.size} current='${WifiMonitor.current}' looseCount=${loose.size} targets=${targets.size}")
+            dbg.appendLine("psk=${levelBySsid.size} savedPw=${saved.size} current='${WifiMonitor.current}' looseCount=${loose.size} targets=${targetList.size}")
             dbg.appendLine("savedSsids=$saved")
             for (s in levelBySsid.keys) {
                 dbg.appendLine("net='$s' lvl=${levelBySsid[s]} ${if (s in saved) "skip:hasPassword" else "TEST"}")
             }
-            Log.i(TAG, "PT targets=${targets.size} current=${WifiMonitor.current}")
-            if (targets.isEmpty()) { onDone(listOf(Result("", "", Status.SKIPPED, "no_candidate"))); return@execute }
+            Log.i(TAG, "PT targets=${targetList.size} current=${WifiMonitor.current}")
+            if (targetList.isEmpty()) { onDone(listOf(Result("", "", Status.SKIPPED, "no_candidate"))); return@execute }
 
             // 3) Dựng trước DANH SÁCH mật khẩu sẽ thử cho từng mạng (suy từ tên + mật khẩu trong sổ,
             //    bỏ các cặp đã thử-sai gần đây). Việc này không đụng tới sóng nên làm trước được, nhờ đó
             //    biết TỔNG số mật khẩu để hiện "đã thử X/Y" cho người dùng theo dõi còn bao nhiêu.
             val plan = LinkedHashMap<String, List<String>>()
             var skippedPw = 0 // số mật khẩu bị NÉ nhờ nhớ đã-thử-sai trước đó (chỉ ghi log chẩn đoán)
-            for (ssid in targets) {
+            for (ssid in targetList) {
                 // Thứ tự thử: mật khẩu có SỐ LẦN THÀNH CÔNG (số mạng đã dùng) cao nhất trước, rồi
                 // giảm dần. sortedByDescending ổn định nên trong nhóm cùng số (kể cả các mật khẩu
                 // suy từ tên mạng, vốn có số lần = 0) vẫn giữ thứ tự gốc: tên mạng trước, mẫu sau.
@@ -157,16 +178,23 @@ object PasswordTester {
             dbg.appendLine("plan: totalPw=$totalPw skippedByCache=$skippedPw failedCache=${failed.size}")
 
             // 4) Thử từng mạng; với mỗi mạng thử lần lượt mật khẩu đã dựng ở trên.
-            //    Khớp mạng nào thì lưu mật khẩu mạng đó và chuyển sang mạng tiếp theo.
+            //    Dùng chỉ số (while) để người dùng Tạm dừng / sang Mạng kế / lùi Mạng trước được.
+            //    Kết quả lưu theo SSID (revisit thì ghi đè) để không nhân đôi khi lùi lại.
             var savedAny = false
-            for ((i, ssid) in targets.withIndex()) {
+            var i = 0
+            while (i < targetList.size) {
                 if (cancelled.get()) break
+                skip.set(false); back.set(false)
+                val ssid = targetList[i]
                 val pws = plan[ssid] ?: emptyList()
-                onProgress(i, targets.size, ssid, "", triedPw, totalPw)
+                // pwDone/pwTotal là vị trí mật khẩu TRONG MẠNG hiện tại (0/N khi mới vào mạng).
+                onProgress(i, targetList.size, ssid, "", 0, pws.size)
+                if (!waitWhilePaused()) break // bị huỷ trong lúc tạm dừng
                 if (pws.isEmpty()) {
                     // Mọi mật khẩu đều đã thử-sai trong ngày → bỏ qua, không đụng tới sóng (nhanh).
                     dbg.appendLine("--- skip '$ssid': mật khẩu đã thử-sai gần đây ---")
-                    results += Result(ssid, "", Status.WRONG)
+                    results[ssid] = Result(ssid, "", Status.WRONG)
+                    i++
                     continue
                 }
                 dbg.appendLine("--- try '$ssid' candidates=${pws.size} ---")
@@ -174,10 +202,12 @@ object PasswordTester {
                 var hitPw = ""
                 var tried = 0
                 for (pw in pws) {
-                    if (cancelled.get()) break
+                    if (cancelled.get() || skip.get() || back.get()) break
+                    if (!waitWhilePaused()) break
+                    if (cancelled.get() || skip.get() || back.get()) break
                     tried++
                     triedPw++
-                    onProgress(i, targets.size, ssid, pw, triedPw, totalPw)
+                    onProgress(i, targetList.size, ssid, pw, tried, pws.size)
                     val a = tryOne(wm, ssid, pw, authError)
                     if (a == Attempt.MATCHED) { outcome = Status.MATCHED; hitPw = pw; onFound(ssid, pw); break }
                     if (a == Attempt.UNSUPPORTED) { outcome = Status.UNSUPPORTED; break }
@@ -186,20 +216,23 @@ object PasswordTester {
                     if (a == Attempt.WRONG_CONFIRMED)
                         failed.getOrPut(ssid) { HashMap() }[pwKey(ssid, pw)] = System.currentTimeMillis()
                 }
-                dbg.appendLine("=> '$ssid' $outcome after $tried try")
-                results += Result(ssid, hitPw, outcome)
+                dbg.appendLine("=> '$ssid' $outcome after $tried try (skip=${skip.get()} back=${back.get()})")
+                // Lùi mạng trước: không ghi kết quả cho mạng đang bỏ dở, nhảy về mạng trước.
+                if (back.get() && !cancelled.get()) { i = maxOf(0, i - 1); continue }
+                results[ssid] = Result(ssid, hitPw, outcome)
                 if (outcome == Status.MATCHED) {
                     // Lưu mật khẩu đúng vào sổ để tab Lịch sử cập nhật ngay.
                     runCatching { store.setPassword(ssid, hitPw) }.onSuccess { savedAny = true }
                 }
+                i++
             }
-            onProgress(targets.size, targets.size, "", "", triedPw, totalPw)
+            onProgress(targetList.size, targetList.size, "", "", 0, 0)
             if (savedAny) WifiStore.notifyChange()
             runCatching { saveFailed(prefs, failed) } // ghi nhớ các lần sai để lần sau quét nhanh hơn
-            onDone(results)
+            onDone(results.values.toList())
         } catch (e: Exception) {
             Log.e(TAG, "testPasswords: ${e.javaClass.simpleName}", e)
-            onDone(results + Result("", "", Status.ERROR, e.message))
+            onDone(results.values.toList() + Result("", "", Status.ERROR, e.message))
         } finally {
             // Khôi phục Wi-Fi chính: ép quay lại ĐÚNG mạng đang dùng trước khi dò, cho nhanh và
             // không kẹt ở mạng lạ; rồi bật lại mọi mạng để autojoin về sau vẫn bình thường.

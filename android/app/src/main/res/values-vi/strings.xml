@@ -7,4 +7,13 @@
     </plurals>
     <string name="better_title">“%s” có vẻ tốt hơn</string>
     <string name="better_text">Chạm để chuyển sang Wi-Fi này</string>
+    <string name="channel_scan">Quét mật khẩu</string>
+    <string name="scan_title">Đang quét mật khẩu Wi-Fi</string>
+    <string name="scan_paused">Đã tạm dừng</string>
+    <string name="scan_progress">Mạng %1$d/%2$d · Mật khẩu %3$d/%4$d</string>
+    <string name="scan_pause">Tạm dừng</string>
+    <string name="scan_resume">Tiếp tục</string>
+    <string name="scan_next">Mạng kế</string>
+    <string name="scan_stop">Dừng</string>
+    <string name="scan_found">Đã tìm được %1$d mạng</string>
 </resources>

@@ -217,11 +217,52 @@ class PasswordTestFound {
   const PasswordTestFound({required this.ssid, required this.password});
 }
 
-/// Một sự kiện trên luồng quét: hoặc tiến độ, hoặc một mạng vừa tìm được.
+/// Một sự kiện trên luồng quét: tiến độ, một mạng vừa tìm được, hoặc kết quả cuối khi quét xong/dừng.
 class PasswordTestEvent {
   final PasswordTestProgress? progress;
   final PasswordTestFound? found;
-  const PasswordTestEvent({this.progress, this.found});
+  final List<PasswordTestResult>? done; // không null khi quét kết thúc (hoặc bị dừng)
+  const PasswordTestEvent({this.progress, this.found, this.done});
+}
+
+PasswordTestResult _resultFrom(Map m) => PasswordTestResult(
+      ssid: m['ssid'] as String? ?? '',
+      password: m['password'] as String? ?? '',
+      status: m['status'] as String? ?? 'error',
+      message: m['message'] as String?,
+    );
+
+/// Ảnh chụp trạng thái quét để gắn lại giao diện khi mở lại app.
+class ScanState {
+  final bool running, paused;
+  final PasswordTestProgress? progress;
+  final List<PasswordTestFound> found;
+  final List<PasswordTestResult>? results;
+  const ScanState({required this.running, required this.paused, this.progress, this.found = const [], this.results});
+
+  static ScanState from(Map m) {
+    final p = m['progress'] as Map?;
+    final res = m['results'] as List?;
+    return ScanState(
+      running: m['running'] as bool? ?? false,
+      paused: m['paused'] as bool? ?? false,
+      progress: p == null
+          ? null
+          : PasswordTestProgress(
+              done: (p['done'] as num?)?.toInt() ?? 0,
+              total: (p['total'] as num?)?.toInt() ?? 0,
+              current: p['current'] as String? ?? '',
+              password: p['password'] as String? ?? '',
+              pwDone: (p['pwDone'] as num?)?.toInt() ?? 0,
+              pwTotal: (p['pwTotal'] as num?)?.toInt() ?? 0,
+            ),
+      found: [
+        for (final f in (m['found'] as List? ?? const []))
+          PasswordTestFound(ssid: f['ssid'] as String? ?? '', password: f['password'] as String? ?? ''),
+      ],
+      results: res == null ? null : [for (final r in res) _resultFrom(r as Map)],
+    );
+  }
 }
 
 /// Cầu nối tới code native (Kotlin / Swift).
@@ -256,6 +297,14 @@ class Api {
   static Future<void> saveNetwork(String ssid, String security, String p) =>
       _ch.invokeMethod('saveNetwork', {'ssid': ssid, 'security': security, 'password': p});
   static Future<void> delete(String ssid) => _ch.invokeMethod('delete', {'ssid': ssid});
+  /// Mọi bản ghi mạng đã lưu kèm mật khẩu (đã giải mã), để sao lưu lên tài khoản. Chỉ Android.
+  static Future<List<Map<String, dynamic>>> exportNetworks() async => [
+        for (final m in await _ch.invokeListMethod<Map>('exportNetworks') ?? const [])
+          Map<String, dynamic>.from(m),
+      ];
+  /// Khôi phục/hợp nhất các bản ghi mạng từ sao lưu tài khoản vào máy. Chỉ Android.
+  static Future<void> importNetworks(List<Map<String, dynamic>> networks) =>
+      _ch.invokeMethod('importNetworks', {'networks': networks});
   /// Chỉ có trên iOS. Làm điện thoại quên mạng: 'ok', 'failed', hoặc 'settings' nếu người dùng phải tự làm trong Cài đặt.
   static Future<String> forget(String ssid) async => await _ch.invokeMethod('forget', {'ssid': ssid}) ?? 'failed';
   static Future<bool> locate(String ssid) async => await _ch.invokeMethod('locate', {'ssid': ssid}) ?? false;
@@ -277,18 +326,33 @@ class Api {
   static Future<void> remember(String ssid, String p) =>
       _ch.invokeMethod('remember', {'ssid': ssid, 'password': p});
 
-  /// Thử các mật khẩu trong sổ cho những mạng đang thấy. Có thể mất 10-60s tuỳ số mạng.
-  static Future<List<PasswordTestResult>> testPasswords() async => [
-        for (final m in await _ch.invokeMethod<List>('testPasswords') ?? [])
-          PasswordTestResult(
-            ssid: m['ssid'] as String? ?? '',
-            password: m['password'] as String? ?? '',
-            status: m['status'] as String? ?? 'error',
-            message: m['message'] as String?,
-          ),
-      ];
+  /// Bắt đầu quét mật khẩu cho [targets] (null = mọi mạng WPA chưa có mật khẩu). Quét chạy trong
+  /// foreground service nên vẫn tiếp tục khi tắt màn hình / rời app; tiến độ, mạng tìm được và kết
+  /// quả cuối đến qua [passwordTestEvents] (sự kiện 'done' mang kết quả). Trả về ngay.
+  static Future<void> testPasswords({List<String>? targets}) =>
+      _ch.invokeMethod('testPasswords', {'targets': targets});
+
+  /// Trạng thái quét hiện tại, để gắn lại giao diện khi mở lại app (null nếu chưa từng quét).
+  static Future<ScanState> scanState() async {
+    final m = await _ch.invokeMapMethod<String, dynamic>('scanState');
+    return ScanState.from(m ?? const {});
+  }
 
   static Future<void> cancelPasswordTest() => _ch.invokeMethod('cancelTest');
+  static Future<void> pausePasswordTest() => _ch.invokeMethod('pauseTest');
+  static Future<void> resumePasswordTest() => _ch.invokeMethod('resumeTest');
+  static Future<void> nextPasswordNetwork() => _ch.invokeMethod('nextTest'); // Mạng kế
+  static Future<void> prevPasswordNetwork() => _ch.invokeMethod('prevTest'); // Mạng trước
+  /// Mức sẵn sàng để quét (Android): 'ok' | 'wifi_off' | 'no_cellular'.
+  /// wifi_off: phải bật Wi-Fi mới quét được. no_cellular: nên bật 4G kẻo mất Internet khi quét.
+  static Future<String> scanReadiness() async => await _ch.invokeMethod('scanReadiness') ?? 'ok';
+
+  /// App có đang được miễn tối ưu pin không. Nếu không, quét nền hay bị MIUI/Doze dừng.
+  static Future<bool> batteryUnrestricted() async =>
+      await _ch.invokeMethod('batteryUnrestricted') ?? true;
+
+  /// Mở hộp thoại hệ thống xin miễn tối ưu pin cho app.
+  static Future<void> requestBatteryUnrestricted() => _ch.invokeMethod('requestBatteryUnrestricted');
 
   /// Quên các mật khẩu đã thử-sai cho MỘT mạng, để lần quét sau thử lại từ đầu.
   /// Trả về số mật khẩu đã quên.
@@ -317,6 +381,11 @@ class Api {
               ssid: m['ssid'] as String? ?? '',
               password: m['password'] as String? ?? '',
             ),
+          );
+        }
+        if (m['type'] == 'done') {
+          return PasswordTestEvent(
+            done: [for (final r in (m['results'] as List? ?? const [])) _resultFrom(r as Map)],
           );
         }
         return PasswordTestEvent(

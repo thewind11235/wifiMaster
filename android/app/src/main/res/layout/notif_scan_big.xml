@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Thông báo quét - bản mở rộng: khối chữ bên trái, icon app bên phải, thanh tiến độ full, nút điều khiển. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/notif_bg"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/n_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:text="Scanning Wi-Fi passwords"/>
+
+            <TextView
+                android:id="@+id/n_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="#CFEFE9"
+                android:textSize="13sp"
+                android:layout_marginTop="3dp"
+                android:text=""/>
+
+            <TextView
+                android:id="@+id/n_found"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="#CFEFE9"
+                android:textSize="13sp"
+                android:layout_marginTop="3dp"
+                android:visibility="gone"
+                android:text=""/>
+        </LinearLayout>
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="12dp"
+            android:src="@mipmap/ic_launcher"
+            android:contentDescription="@null"/>
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/n_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginTop="14dp"
+        android:max="100"
+        android:progress="20"
+        android:progressDrawable="@drawable/notif_progress"/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="14dp"
+        android:baselineAligned="false">
+
+        <TextView
+            android:id="@+id/n_btn_pause"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:background="@drawable/notif_btn"
+            android:paddingTop="9dp"
+            android:paddingBottom="9dp"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:text="Pause"/>
+
+        <TextView
+            android:id="@+id/n_btn_next"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:gravity="center"
+            android:background="@drawable/notif_btn"
+            android:paddingTop="9dp"
+            android:paddingBottom="9dp"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:text="Next"/>
+
+        <TextView
+            android:id="@+id/n_btn_stop"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:gravity="center"
+            android:background="@drawable/notif_btn"
+            android:paddingTop="9dp"
+            android:paddingBottom="9dp"
+            android:textColor="#FFE2DE"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:text="Stop"/>
+    </LinearLayout>
+</LinearLayout>

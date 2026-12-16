@@ -27,7 +27,6 @@ class MainActivity : FlutterActivity() {
     private val wm by lazy { applicationContext.getSystemService(WifiManager::class.java) }
     private var permissionResult: MethodChannel.Result? = null
     private var connectResult: MethodChannel.Result? = null
-    private var testSink: EventChannel.EventSink? = null
 
     private var shizukuResult: MethodChannel.Result? = null
     private val shizukuPerm = Shizuku.OnRequestPermissionResultListener { code, grant ->
@@ -49,8 +48,8 @@ class MainActivity : FlutterActivity() {
             })
         EventChannel(engine.dartExecutor.binaryMessenger, "wifimaster/test")
             .setStreamHandler(object : EventChannel.StreamHandler {
-                override fun onListen(a: Any?, sink: EventChannel.EventSink) { testSink = sink }
-                override fun onCancel(a: Any?) { testSink = null }
+                override fun onListen(a: Any?, sink: EventChannel.EventSink) { ScanBridge.sink = sink }
+                override fun onCancel(a: Any?) { ScanBridge.sink = null }
             })
     }
 
@@ -133,6 +132,12 @@ class MainActivity : FlutterActivity() {
                 bg(r, true) { store.saveNetwork(s, sec, p) }
             }
             "delete" -> { val s = str("ssid"); bg(r, true) { store.delete(s) } }
+            // Sao lưu/khôi phục theo tài khoản: xuất mọi bản ghi (kèm mật khẩu đã giải mã) và nhập lại.
+            "exportNetworks" -> bg(r) { store.exportAll() }
+            "importNetworks" -> {
+                val items = c.argument<List<Map<String, Any?>>>("networks") ?: emptyList()
+                bg(r, true) { store.importAll(items) }
+            }
             "locate" -> WifiMonitor.locate(applicationContext, str("ssid")) { ok -> main.post { r.success(ok) } }
             "position" -> WifiMonitor.position(applicationContext) { l ->
                 main.post { r.success(l?.let { mapOf("lat" to it.latitude, "lng" to it.longitude) }) }
@@ -141,27 +146,20 @@ class MainActivity : FlutterActivity() {
                 applicationContext, str("ssid"), c.argument<Double>("lat")!!, c.argument<Double>("lng")!!,
             ) { a -> main.post { r.success(a) } }
             "scan" -> scan(r)
-            "testPasswords" -> PasswordTester.run(
-                applicationContext,
-                onProgress = { done, total, current, password, pwDone, pwTotal ->
-                    main.post {
-                        testSink?.success(mapOf("type" to "progress", "done" to done, "total" to total,
-                            "current" to current, "password" to password, "pwDone" to pwDone, "pwTotal" to pwTotal))
-                    }
-                },
-                onFound = { ssid, password ->
-                    main.post { testSink?.success(mapOf("type" to "found", "ssid" to ssid, "password" to password)) }
-                },
-                onDone = { results ->
-                    main.post {
-                        r.success(results.map {
-                            mapOf("ssid" to it.ssid, "password" to it.password,
-                                "status" to it.status.name.lowercase(), "message" to it.message)
-                        })
-                    }
-                },
-            )
-            "cancelTest" -> { PasswordTester.cancel(); r.success(null) }
+            // Bắt đầu quét trong foreground service (service tự chạy PasswordTester) để không bị kill
+            // khi tắt màn hình/đóng app. Tiến độ/kết quả đi qua ScanBridge → sự kiện wifimaster/test.
+            "testPasswords" -> {
+                ScanService.start(applicationContext, c.argument<List<String>>("targets"))
+                r.success(null)
+            }
+            // Điều khiển đi qua service để thông báo cập nhật theo (nút trên thông báo cũng dùng chung).
+            "cancelTest" -> { ScanService.control(applicationContext, ScanService.ACTION_STOP); r.success(null) }
+            "pauseTest" -> { ScanService.control(applicationContext, ScanService.ACTION_PAUSE); r.success(null) }
+            "resumeTest" -> { ScanService.control(applicationContext, ScanService.ACTION_RESUME); r.success(null) }
+            "nextTest" -> { ScanService.control(applicationContext, ScanService.ACTION_NEXT); r.success(null) }
+            "prevTest" -> { ScanService.control(applicationContext, ScanService.ACTION_PREV); r.success(null) }
+            "scanState" -> r.success(ScanBridge.state())
+            "scanReadiness" -> r.success(scanReadiness())
             // Xoá nhớ mật khẩu-thất-bại của MỘT mạng (trả về số mục đã xoá), hoặc của tất cả.
             "clearPwCache" -> r.success(PasswordTester.clearFailed(applicationContext, str("ssid")))
             "clearAllPwCache" -> { PasswordTester.clearAllFailed(applicationContext); r.success(null) }
@@ -214,6 +212,23 @@ class MainActivity : FlutterActivity() {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                 r.success(null)
             }
+            // Pin: app có đang được miễn tối ưu pin không? Nếu không, MIUI/Doze sẽ dừng quét khi chạy nền.
+            "batteryUnrestricted" -> {
+                val pm = getSystemService(android.os.PowerManager::class.java)
+                r.success(pm?.isIgnoringBatteryOptimizations(packageName) ?: true)
+            }
+            // Mở hộp thoại hệ thống xin miễn tối ưu pin cho app (người dùng bấm Cho phép).
+            "requestBatteryUnrestricted" -> {
+                try {
+                    startActivity(
+                        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+                    )
+                } catch (e: Exception) {
+                    // Máy không có màn hình này: mở trang chi tiết app để chỉnh tay.
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                }
+                r.success(null)
+            }
             else -> r.notImplemented()
         }
     }
@@ -242,6 +257,27 @@ class MainActivity : FlutterActivity() {
     }
 
     @Suppress("DEPRECATION")
+    /**
+     * Mức sẵn sàng để quét mật khẩu:
+     *  - "wifi_off": Wi-Fi đang TẮT. Quét dùng chip Wi-Fi (addNetwork/enableNetwork) nên BẮT BUỘC
+     *     bật Wi-Fi, nếu không mọi mạng đều trả "không thử được". → chặn cứng.
+     *  - "no_cellular": Wi-Fi bật nhưng dữ liệu di động (4G) đang tắt. Khi quét, Wi-Fi bị chiếm nên
+     *     Internet qua Wi-Fi sẽ ngắt; bật 4G thì Internet vẫn chạy. → chỉ cảnh báo, cho tiếp tục.
+     *  - "ok": Wi-Fi bật và có 4G làm dự phòng (hoặc không chắc) → quét bình thường.
+     */
+    private fun scanReadiness(): String {
+        val wm = applicationContext.getSystemService(WifiManager::class.java)
+        if (wm == null || !wm.isWifiEnabled) return "wifi_off"
+        // Có bật dữ liệu di động không? isDataEnabled phản ánh công tắc 4G của người dùng, kể cả khi
+        // cellular đang ở chế độ chờ vì Wi-Fi được ưu tiên. Không chắc (lỗi/không quyền) thì cho qua.
+        return try {
+            val tm = getSystemService(android.telephony.TelephonyManager::class.java)
+            if (tm != null && !tm.isDataEnabled) "no_cellular" else "ok"
+        } catch (e: Exception) {
+            "ok"
+        }
+    }
+
     private fun scan(r: MethodChannel.Result) {
         if (!WifiMonitor.hasLocation(this)) { r.error("permission", "Chưa cấp quyền vị trí", null); return }
         var finished = false

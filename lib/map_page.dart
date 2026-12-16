@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'community_sheet.dart';
 import 'history_page.dart';
 import 'l10n.dart';
+import 'neon_theme.dart';
 import 'places.dart';
 import 'route_bar.dart';
 import 'routes.dart';
@@ -311,9 +312,15 @@ class _MapPageState extends State<MapPage> {
       if (_points.isEmpty)
         Align(
           alignment: Alignment.topCenter,
-          child: Card(
+          child: NeonCard(
+            accent: NeonColors.cyan,
             margin: const EdgeInsets.all(16),
-            child: Padding(padding: const EdgeInsets.all(16), child: Text(tr('Chưa có Wi-Fi nào có vị trí.'))),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.location_off_outlined, size: 18, color: NeonColors.cyan),
+              const SizedBox(width: 10),
+              Flexible(child: Text(tr('Chưa có Wi-Fi nào có vị trí.'))),
+            ]),
           ),
         ),
       // Giấy phép OSM yêu cầu ghi nguồn nhưng cho ẩn sau 5 giây; nguồn đầy đủ ở Cài đặt.
@@ -337,13 +344,19 @@ class _MapPageState extends State<MapPage> {
         bottom: 18,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
           if (here != null)
-            FloatingActionButton.small(
-              tooltip: tr('Vị trí của tôi'),
-              backgroundColor: Theme.of(context).colorScheme.surface,
-              foregroundColor: Theme.of(context).colorScheme.primary,
-              shape: const CircleBorder(),
-              onPressed: () => _map?.moveTo(here, 16),
-              child: const Icon(Icons.my_location),
+            Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: neonGlow(NeonColors.cyan, blur: 14, alpha: 0.35),
+              ),
+              child: FloatingActionButton.small(
+                tooltip: tr('Vị trí của tôi'),
+                backgroundColor: NeonColors.surface,
+                foregroundColor: NeonColors.cyan,
+                shape: CircleBorder(side: BorderSide(color: NeonColors.cyan.withValues(alpha: 0.6))),
+                onPressed: () => _map?.moveTo(here, 16),
+                child: const Icon(Icons.my_location_rounded),
+              ),
             ),
           if (wifi != null) ...[
             const SizedBox(height: 10),

@@ -4,7 +4,8 @@ import 'package:flutter/services.dart';
 import 'history_page.dart';
 import 'l10n.dart';
 import 'main.dart';
-import 'password_test.dart';
+import 'neon_theme.dart';
+import 'scan_page.dart';
 import 'wifi.dart';
 import 'wifi_qr.dart';
 
@@ -20,7 +21,6 @@ class NearbyPage extends StatefulWidget {
 class _NearbyPageState extends State<NearbyPage> {
   List<Nearby>? _list;
   bool _busy = false;
-  bool _smartScanning = false;
   final _name = TextEditingController();
 
   bool get _canScan => !widget.status.ios && widget.status.permission;
@@ -50,39 +50,16 @@ class _NearbyPageState extends State<NearbyPage> {
     }
   }
 
-  /// Quét, xếp mạng đã biết lên đầu, rồi dò luôn mật khẩu cho các mạng chưa có mật khẩu.
-  Future<void> _smartScan() async {
-    if (_busy || _smartScanning || !_canScan) return;
-    setState(() => _smartScanning = true);
-    try {
-      await Future.wait([
-        _scan(),
-        Future<void>.delayed(const Duration(milliseconds: 900)),
-      ]);
-    } finally {
-      if (mounted) setState(() => _smartScanning = false);
-    }
-    if (!mounted) return;
+  /// Mở màn hình quét mật khẩu: chọn mạng (một/vài/tất cả) rồi dò, có điều khiển
+  /// Tạm dừng · Mạng trước · Mạng kế. Chỉ đưa vào các mạng WPA cần mật khẩu mà app chưa có.
+  Future<void> _openScan() async {
+    final current = widget.status.ssid;
     final known = _known;
-    final found = (_list ?? const <Nearby>[]).where((n) => known.contains(n.ssid)).length;
-    toast(
-      context,
-      found == 0
-          ? tr('Không thấy mạng nào đã biết')
-          : found == 1
-          ? tr('Đã biết 1 mạng, xếp lên đầu theo tín hiệu')
-          : tr('Đã biết {0} mạng, xếp lên đầu theo tín hiệu', [found]),
-    );
-    if (!mounted) return;
-    // Quét thông minh bao gồm luôn việc dò mật khẩu (tên mạng + sổ mật khẩu).
-    await _testPasswords();
-  }
-
-  Future<void> _testPasswords() async {
-    final results = await showPasswordTest(context);
-    if (!mounted || results == null) return;
-    final matched = results.where((r) => r.matched).length;
-    if (matched > 0) toast(context, tr('Tìm thấy {0} mật khẩu đúng', [matched]));
+    final cands = (_list ?? const <Nearby>[])
+        .where((n) => n.needsPassword && n.supported && !known.contains(n.ssid) && n.ssid != current)
+        .toList();
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ScanPage(networks: cands)));
+    if (mounted) await _scan(); // làm mới sau khi quét: mật khẩu mới tìm được đã lưu vào Lịch sử
   }
 
   /// Nhấn giữ một mạng: cho quên các mật khẩu đã thử-sai của riêng mạng đó.
@@ -211,27 +188,17 @@ class _NearbyPageState extends State<NearbyPage> {
   bool _isAccessible(Nearby n, String? current) =>
       n.ssid == current || (!n.needsPassword && n.supported) || _saved(n.ssid) != null;
 
-  Widget _sectionHeader(BuildContext context, String text, {required bool accent}) {
-    final c = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Row(children: [
-        Icon(
-          accent ? Icons.check_circle_outline : Icons.lock_outline,
-          size: 16,
-          color: accent ? c.primary : c.onSurfaceVariant,
-        ),
-        const SizedBox(width: 6),
-        Text(
-          text,
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: accent ? c.primary : c.onSurfaceVariant,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ]),
-    );
-  }
+  Widget _sectionHeader(BuildContext context, String text, {required bool accent}) => NeonSectionHeader(
+    title: text,
+    color: accent ? NeonColors.green : NeonColors.textSecondary,
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+  );
+
+  Color _signalColor(int level) => switch (level) {
+    >= 3 => NeonColors.green,
+    2 => NeonColors.amber,
+    _ => NeonColors.textSecondary,
+  };
 
   Widget _android(BuildContext context) {
     final list = _list;
@@ -241,51 +208,84 @@ class _NearbyPageState extends State<NearbyPage> {
     final knownCount = ranked?.where((n) => known.contains(n.ssid)).length ?? 0;
     final accessible = ranked == null ? const <Nearby>[] : [for (final n in ranked) if (_isAccessible(n, current)) n];
     final locked = ranked == null ? const <Nearby>[] : [for (final n in ranked) if (!_isAccessible(n, current)) n];
-    final small = Theme.of(context).textTheme.bodySmall;
     return RefreshIndicator(
+      color: NeonColors.cyan,
+      backgroundColor: NeonColors.surfaceHigh,
       onRefresh: _scan,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.only(bottom: 20),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          NeonCard(
+            accent: NeonColors.cyan,
+            glow: true,
+            margin: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+            padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(
-                ranked == null
-                    ? tr('Đang quét…')
-                    : ranked.length == 1
-                    ? tr('1 mạng quanh đây')
-                    : tr('{0} mạng quanh đây', [ranked.length]),
-              ),
-              if (knownCount > 0)
-                Text(
-                  knownCount == 1 ? tr('1 mạng đã biết') : tr('{0} mạng đã biết', [knownCount]),
-                  style: small,
+              Row(children: [
+                NeonIconBox(
+                  icon: Icons.radar_rounded,
+                  color: NeonColors.cyan,
+                  size: 44,
+                  iconSize: 24,
+                  glow: true,
                 ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilledButton.tonalIcon(
-                    onPressed: _busy || _smartScanning ? null : _smartScan,
-                    icon: _smartScanning
-                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.auto_awesome, size: 20),
-                    label: Text(_smartScanning ? tr('Đang quét…') : tr('Quét thông minh')),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(
+                      ranked == null
+                          ? tr('Đang quét…')
+                          : ranked.length == 1
+                          ? tr('1 mạng quanh đây')
+                          : tr('{0} mạng quanh đây', [ranked.length]),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: NeonColors.textPrimary,
+                      ),
+                    ),
+                    if (knownCount > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          knownCount == 1 ? tr('1 mạng đã biết') : tr('{0} mạng đã biết', [knownCount]),
+                          style: const TextStyle(fontSize: 12, color: NeonColors.green, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                  ]),
+                ),
+                IconButton(
+                  tooltip: tr('Quét lại'),
+                  onPressed: _busy ? null : _scan,
+                  icon: _busy
+                      ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.refresh_rounded, color: NeonColors.cyan),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: _busy ? null : neonPrimaryGradient,
+                    color: _busy ? NeonColors.surfaceBright : null,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: _busy ? null : neonGlow(NeonColors.cyan, blur: 14, alpha: 0.3),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: _busy || _smartScanning ? null : _testPasswords,
-                    icon: const Icon(Icons.key_rounded, size: 20),
-                    label: Text(tr('Thử mật khẩu trong sổ')),
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : _openScan,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      foregroundColor: const Color(0xFF04131A),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    icon: const Icon(Icons.auto_awesome, size: 20),
+                    label: Text(tr('Quét thông minh')),
                   ),
-                ],
+                ),
               ),
             ]),
-          ),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            child: _smartScanning ? const _SmartScanBanner() : const SizedBox.shrink(),
           ),
           if (accessible.isNotEmpty) ...[
             _sectionHeader(context, tr('Có thể truy cập ({0})', [accessible.length]), accent: true),
@@ -300,14 +300,7 @@ class _NearbyPageState extends State<NearbyPage> {
     );
   }
 
-  Widget _badge(String text, Color fg, Color bg) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
-    child: Text(text, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg)),
-  );
-
   Widget _tile(BuildContext context, Nearby n, String? current, {required bool accessible}) {
-    final c = Theme.of(context).colorScheme;
     final saved = _saved(n.ssid);
     final known = saved?.hasPassword == true;
     final isCurrent = n.ssid == current;
@@ -330,23 +323,36 @@ class _NearbyPageState extends State<NearbyPage> {
         : () => Api.open('WifiSettings');
 
     if (!accessible) {
-      return ListTile(
-        leading: Icon(wifiIcon, color: c.onSurfaceVariant),
-        title: Text(n.ssid, style: TextStyle(color: c.onSurface.withValues(alpha: 0.78))),
-        subtitle: Text(securityLabel(n.security), style: TextStyle(color: c.onSurfaceVariant)),
-        trailing: n.needsPassword ? Icon(Icons.lock_outline, size: 18, color: c.onSurfaceVariant) : null,
-        onTap: onTap,
-        onLongPress: () => _showNetworkMenu(n.ssid),
+      final sigColor = _signalColor(n.level);
+      return NeonCard(
+        margin: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+        color: NeonColors.surface.withValues(alpha: 0.72),
+        radius: 14,
+        child: ListTile(
+          dense: true,
+          contentPadding: const EdgeInsets.fromLTRB(12, 2, 14, 2),
+          leading: NeonIconBox(icon: wifiIcon, color: sigColor, size: 36, iconSize: 19),
+          title: Text(
+            n.ssid,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: NeonColors.textPrimary, fontWeight: FontWeight.w500),
+          ),
+          subtitle: Text(securityLabel(n.security), style: const TextStyle(color: NeonColors.textSecondary, fontSize: 12)),
+          trailing: n.needsPassword ? const Icon(Icons.lock_outline_rounded, size: 18, color: NeonColors.textSecondary) : null,
+          onTap: onTap,
+          onLongPress: () => _showNetworkMenu(n.ssid),
+        ),
       );
     }
 
     final accent = isCurrent
-        ? c.primary
+        ? NeonColors.green
         : isOpen
-        ? Colors.green.shade600
+        ? NeonColors.green
         : known
-        ? c.primary
-        : c.secondary;
+        ? NeonColors.cyan
+        : NeonColors.purple;
     final statusText = isCurrent
         ? tr('Đang kết nối')
         : known
@@ -355,99 +361,97 @@ class _NearbyPageState extends State<NearbyPage> {
         ? tr('Vào ngay')
         : tr('Máy đã lưu');
 
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-      color: isCurrent ? c.primaryContainer : c.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: accent.withValues(alpha: isCurrent ? 0.5 : 0.28)),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return NeonCard(
+      accent: accent,
+      glow: isCurrent,
+      margin: const EdgeInsets.fromLTRB(14, 5, 14, 5),
       child: ListTile(
-        contentPadding: const EdgeInsets.fromLTRB(12, 4, 14, 4),
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: accent.withValues(alpha: isCurrent ? 0.2 : 0.14),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(wifiIcon, color: accent, size: 22),
-        ),
+        contentPadding: const EdgeInsets.fromLTRB(12, 6, 14, 6),
+        leading: NeonIconBox(icon: wifiIcon, color: accent, size: 42, iconSize: 22, glow: isCurrent),
         title: Text(
           n.ssid,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            color: isCurrent ? c.onPrimaryContainer : c.onSurface,
-          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w700, color: NeonColors.textPrimary),
         ),
         subtitle: Padding(
-          padding: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.only(top: 5),
           child: Wrap(
             spacing: 6,
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _badge(
-                statusText,
-                isCurrent ? c.onPrimary : accent,
-                isCurrent ? c.primary : accent.withValues(alpha: 0.14),
-              ),
+              NeonBadge(text: statusText, color: accent, solid: isCurrent),
               Text(
                 securityLabel(n.security),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: isCurrent ? c.onPrimaryContainer.withValues(alpha: 0.8) : c.onSurfaceVariant,
-                ),
+                style: const TextStyle(fontSize: 12, color: NeonColors.textSecondary),
               ),
             ],
           ),
         ),
         trailing: canShare
-            ? Icon(Icons.qr_code_rounded, size: 22, color: c.primary)
+            ? Icon(Icons.qr_code_rounded, size: 22, color: accent)
             : known
-            ? Icon(Icons.key, size: 20, color: accent)
+            ? Icon(Icons.key_rounded, size: 20, color: accent)
             : isOpen
-            ? Icon(Icons.lock_open, size: 20, color: accent)
-            : Icon(Icons.check_circle_outline, size: 20, color: accent),
+            ? Icon(Icons.lock_open_rounded, size: 20, color: accent)
+            : Icon(Icons.check_circle_outline_rounded, size: 20, color: accent),
         onTap: onTap,
         onLongPress: () => _showNetworkMenu(n.ssid),
       ),
     );
   }
 
-  Widget _ios(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
-    Text(widget.status.ssid == null ? tr('Chưa nhận được Wi-Fi đang kết nối') : tr('Đang kết nối: {0}', [widget.status.ssid!]),
-        style: Theme.of(context).textTheme.titleMedium),
-    const SizedBox(height: 8),
-    Text(tr('iOS không cho ứng dụng xem danh sách Wi-Fi xung quanh. Nhập tên mạng để kết nối:')),
-    const SizedBox(height: 16),
-    TextField(
-      controller: _name,
-      autocorrect: false,
-      decoration: InputDecoration(labelText: tr('Tên Wi-Fi'), border: const OutlineInputBorder()),
+  Widget _ios(BuildContext context) => ListView(padding: const EdgeInsets.all(14), children: [
+    NeonCard(
+      accent: NeonColors.cyan,
+      glow: true,
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          widget.status.ssid == null
+              ? tr('Chưa nhận được Wi-Fi đang kết nối')
+              : tr('Đang kết nối: {0}', [widget.status.ssid!]),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: NeonColors.textPrimary),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          tr('iOS không cho ứng dụng xem danh sách Wi-Fi xung quanh. Nhập tên mạng để kết nối:'),
+          style: const TextStyle(color: NeonColors.textSecondary, fontSize: 13),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _name,
+          autocorrect: false,
+          decoration: InputDecoration(labelText: tr('Tên Wi-Fi')),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: FilledButton(
+              onPressed: () => _name.text.isEmpty ? null : _connect(_name.text, 'WPA2', ask: true),
+              child: Text(tr('Nhập mật khẩu')),
+            ),
+          ),
+          const SizedBox(width: 10),
+          OutlinedButton(
+            onPressed: () => _name.text.isEmpty ? null : _connect(_name.text, 'OPEN', ask: false),
+            child: Text(tr('Mạng mở')),
+          ),
+        ]),
+      ]),
     ),
     const SizedBox(height: 12),
-    Row(children: [
-      Expanded(
-        child: FilledButton(
-          onPressed: () => _name.text.isEmpty ? null : _connect(_name.text, 'WPA2', ask: true),
-          child: Text(tr('Nhập mật khẩu')),
-        ),
-      ),
-      const SizedBox(width: 12),
-      OutlinedButton(
-        onPressed: () => _name.text.isEmpty ? null : _connect(_name.text, 'OPEN', ask: false),
-        child: Text(tr('Mạng mở')),
-      ),
-    ]),
     for (final w in widget.wifis.where((w) => w.hasPassword && w.ssid != widget.status.ssid))
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.wifi),
-        title: Text(w.ssid),
-        subtitle: Text(tr('Đã lưu mật khẩu')),
-        onTap: () => _connect(w.ssid, w.security.isEmpty ? 'WPA2' : w.security, ask: true),
+      NeonCard(
+        accent: NeonColors.cyan,
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        child: ListTile(
+          leading: const NeonIconBox(icon: Icons.wifi_rounded, color: NeonColors.cyan, size: 38, iconSize: 20),
+          title: Text(w.ssid, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(tr('Đã lưu mật khẩu'), style: const TextStyle(color: NeonColors.textSecondary, fontSize: 12)),
+          onTap: () => _connect(w.ssid, w.security.isEmpty ? 'WPA2' : w.security, ask: true),
+        ),
       ),
   ]);
 }
@@ -473,78 +477,4 @@ class DarkPanelDialog extends StatelessWidget {
       FilledButton(onPressed: () => Navigator.pop(context, 'settings'), child: Text(tr('Mở Cài đặt Wi-Fi'))),
     ],
   );
-}
-
-class _SmartScanBanner extends StatefulWidget {
-  const _SmartScanBanner();
-  @override
-  State<_SmartScanBanner> createState() => _SmartScanBannerState();
-}
-
-class _SmartScanBannerState extends State<_SmartScanBanner> with SingleTickerProviderStateMixin {
-  late final _ctl = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat();
-
-  @override
-  void dispose() {
-    _ctl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-      child: Container(
-        decoration: BoxDecoration(
-          color: c.primaryContainer.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: c.primary.withValues(alpha: 0.25)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            child: Row(children: [
-              SizedBox.square(
-                dimension: 40,
-                child: AnimatedBuilder(
-                  animation: _ctl,
-                  builder: (_, child) => Stack(alignment: Alignment.center, children: [
-                    for (final offset in const [0.0, 0.5])
-                      Builder(builder: (_) {
-                        final v = (_ctl.value + offset) % 1.0;
-                        return Transform.scale(
-                          scale: 0.55 + v * 0.65,
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: c.primary.withValues(alpha: (1 - v) * 0.7), width: 2),
-                            ),
-                          ),
-                        );
-                      }),
-                    child!,
-                  ]),
-                  child: Icon(Icons.radar, size: 22, color: c.primary),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tr('Đang quét thông minh…'), style: t.titleSmall?.copyWith(color: c.onPrimaryContainer, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 2),
-                  Text(tr('Đang phân tích tín hiệu và mạng đã lưu'), style: t.bodySmall?.copyWith(color: c.onPrimaryContainer.withValues(alpha: 0.8))),
-                ]),
-              ),
-            ]),
-          ),
-          LinearProgressIndicator(minHeight: 3, backgroundColor: c.primary.withValues(alpha: 0.12)),
-        ]),
-      ),
-    );
-  }
 }

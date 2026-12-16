@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'community_sheet.dart';
 import 'l10n.dart';
+import 'neon_theme.dart';
 import 'routes.dart';
 import 'wifi.dart';
 import 'wifi_qr.dart';
@@ -70,17 +71,24 @@ class _RouteBarState extends State<RouteBar> {
         : failed
         ? tr('Không tìm được đường')
         : null;
-    return Material(
-      color: c.surface,
-      elevation: 4,
-      shadowColor: Colors.black45,
-      borderRadius: BorderRadius.circular(26),
+    return Container(
+      decoration: BoxDecoration(
+        color: NeonColors.surface.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: NeonColors.cyan.withValues(alpha: 0.4), width: 1.2),
+        boxShadow: [
+          ...neonGlow(NeonColors.cyan, blur: 20, alpha: 0.2),
+          const BoxShadow(color: Colors.black54, blurRadius: 16, offset: Offset(0, 6)),
+        ],
+      ),
       clipBehavior: Clip.antiAlias,
-      child: AnimatedSize(
-        duration: _anim,
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.bottomCenter,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: Material(
+        color: Colors.transparent,
+        child: AnimatedSize(
+          duration: _anim,
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.bottomCenter,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (_open)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 6, 0),
@@ -169,6 +177,7 @@ class _RouteBarState extends State<RouteBar> {
           ),
         ]),
       ),
+      ),
     );
   }
 
@@ -201,8 +210,9 @@ class _RouteBarState extends State<RouteBar> {
               height: 38,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
-                color: on ? c.primary : c.primary.withValues(alpha: 0),
+                color: on ? NeonColors.cyan : Colors.transparent,
                 borderRadius: BorderRadius.circular(19),
+                boxShadow: on ? neonGlow(NeonColors.cyan, blur: 12, alpha: 0.35) : null,
               ),
               alignment: Alignment.center,
               child: FittedBox(

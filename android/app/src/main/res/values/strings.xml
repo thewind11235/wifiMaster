@@ -8,4 +8,13 @@
     </plurals>
     <string name="better_title">“%s” looks better</string>
     <string name="better_text">Tap to switch to this Wi-Fi</string>
+    <string name="channel_scan">Password scan</string>
+    <string name="scan_title">Scanning Wi-Fi passwords</string>
+    <string name="scan_paused">Paused</string>
+    <string name="scan_progress">Network %1$d/%2$d · Password %3$d/%4$d</string>
+    <string name="scan_pause">Pause</string>
+    <string name="scan_resume">Resume</string>
+    <string name="scan_next">Next</string>
+    <string name="scan_stop">Stop</string>
+    <string name="scan_found">Found %1$d network(s)</string>
 </resources>

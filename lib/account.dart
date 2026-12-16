@@ -4,14 +4,19 @@ import 'dart:async';
 
 import 'auth.dart';
 import 'l10n.dart';
+import 'neon_theme.dart';
 import 'password_book.dart';
 import 'main.dart';
+import 'saved_sync.dart';
 import 'share_page.dart';
 
 /// Mở hộp đăng nhập Google và báo kết quả; true nếu đã đăng nhập.
 Future<bool> signInFrom(BuildContext context) async {
   final r = await signIn();
-  if (r == SignInResult.ok) unawaited(syncPasswordBook());
+  if (r == SignInResult.ok) {
+    unawaited(syncPasswordBook());
+    unawaited(syncSavedNetworks());
+  }
   if (context.mounted) {
     final text = switch (r) {
       SignInResult.ok => null,
@@ -87,22 +92,49 @@ class AccountPage extends StatelessWidget {
       builder: (context, s, _) {
         final u = s.user;
         if (u == null) return const SignInPrompt();
-        return ListView(children: [
-          const SizedBox(height: 24),
-          Center(child: _Avatar(u.photoUrl, radius: 40)),
-          const SizedBox(height: 12),
-          if (u.displayName != null)
-            Text(u.displayName!, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
-          if (u.email != null) Text(u.email!, textAlign: TextAlign.center),
-          const SizedBox(height: 24),
-          ListTile(
-            leading: const Icon(Icons.public),
-            title: Text(tr('Chọn mạng để chia sẻ')),
-            subtitle: Text(tr('Đưa Wi-Fi bạn chọn lên bản đồ chung.')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SharePage())),
+        return ListView(padding: const EdgeInsets.all(16), children: [
+          NeonCard(
+            accent: NeonColors.cyan,
+            glow: true,
+            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+            child: Column(children: [
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: NeonColors.cyan, width: 2),
+                  boxShadow: neonGlow(NeonColors.cyan, blur: 18, alpha: 0.35),
+                ),
+                child: _Avatar(u.photoUrl, radius: 40),
+              ),
+              const SizedBox(height: 14),
+              if (u.displayName != null)
+                Text(u.displayName!, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+              if (u.email != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(u.email!, textAlign: TextAlign.center, style: const TextStyle(color: NeonColors.textSecondary)),
+                ),
+            ]),
           ),
-          const ListTile(leading: Icon(Icons.logout), title: _SignOutLabel(), onTap: signOut),
+          const SizedBox(height: 16),
+          NeonCard(
+            child: Column(children: [
+              ListTile(
+                leading: const NeonIconBox(icon: Icons.public, color: NeonColors.purple, size: 38, iconSize: 20),
+                title: Text(tr('Chọn mạng để chia sẻ'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(tr('Đưa Wi-Fi bạn chọn lên bản đồ chung.'), style: const TextStyle(color: NeonColors.textSecondary, fontSize: 12)),
+                trailing: const Icon(Icons.chevron_right_rounded, color: NeonColors.purple),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SharePage())),
+              ),
+              const Divider(indent: 16, endIndent: 16),
+              const ListTile(
+                leading: NeonIconBox(icon: Icons.logout_rounded, color: NeonColors.red, size: 38, iconSize: 20),
+                title: _SignOutLabel(),
+                onTap: signOut,
+              ),
+            ]),
+          ),
         ]);
       },
     ),
@@ -134,28 +166,66 @@ class _SignInPromptState extends State<SignInPrompt> {
   @override
   Widget build(BuildContext context) => Center(
     child: SingleChildScrollView(
-      padding: const EdgeInsets.all(32),
-      child: Column(children: [
-        Image.asset('assets/logo.png', width: 72, height: 72),
-        const SizedBox(height: 20),
-        Text(tr('Đăng ký hoặc đăng nhập'), style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
-        const SizedBox(height: 8),
-        Text(
-          authConfigured
-              ? tr('Bạn cần đăng nhập để dùng wifiMaster. Lần đầu đăng nhập, tài khoản được tạo tự động.')
-              : tr('Đăng nhập Google chưa được cấu hình.'),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 24),
-        if (authConfigured)
-          FilledButton.icon(
-            onPressed: _busy ? null : _signIn,
-            icon: _busy
-                ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.login),
-            label: Text(tr('Tiếp tục với Google')),
+      padding: const EdgeInsets.all(24),
+      child: NeonCard(
+        accent: NeonColors.cyan,
+        glow: true,
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: Column(children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: NeonColors.cyan.withValues(alpha: 0.7), width: 1.5),
+              boxShadow: neonGlow(NeonColors.cyan, blur: 24, alpha: 0.35),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.asset('assets/logo.png', width: 72, height: 72),
+            ),
           ),
-      ]),
+          const SizedBox(height: 22),
+          Text(
+            tr('Đăng ký hoặc đăng nhập'),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            authConfigured
+                ? tr('Bạn cần đăng nhập để dùng wifiMaster. Lần đầu đăng nhập, tài khoản được tạo tự động.')
+                : tr('Đăng nhập Google chưa được cấu hình.'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: NeonColors.textSecondary, height: 1.45),
+          ),
+          const SizedBox(height: 26),
+          if (authConfigured)
+            SizedBox(
+              width: double.infinity,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: _busy ? null : neonPrimaryGradient,
+                  color: _busy ? NeonColors.surfaceBright : null,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: _busy ? null : neonGlow(NeonColors.cyan, blur: 16, alpha: 0.32),
+                ),
+                child: FilledButton.icon(
+                  onPressed: _busy ? null : _signIn,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    foregroundColor: const Color(0xFF04131A),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  icon: _busy
+                      ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.login),
+                  label: Text(tr('Tiếp tục với Google')),
+                ),
+              ),
+            ),
+        ]),
+      ),
     ),
   );
 }
