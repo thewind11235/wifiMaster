@@ -29,7 +29,6 @@ class HistoryPage extends StatefulWidget {
 class _HistoryPageState extends State<HistoryPage> {
   String _query = '';
   final _searchCtl = TextEditingController();
-  bool _syncing = false;
 
   // Load dần: chỉ dựng [_pageSize] thẻ đầu, cuộn gần cuối thì nạp thêm một trang nữa.
   // Giữ widget tree nhỏ để không giật khi lịch sử có hàng nghìn mạng.
@@ -58,65 +57,6 @@ class _HistoryPageState extends State<HistoryPage> {
       setState(() => _visible += _pageSize);
     }
   }
-
-  /// Đồng bộ Wi-Fi (kèm mật khẩu) từ máy qua Shizuku. Tự lo trạng thái Shizuku: chưa bật, chưa cấp quyền.
-  Future<void> _sync() async {
-    final String status;
-    try {
-      status = await Api.shizukuStatus();
-    } on PlatformException {
-      if (mounted) toast(context, tr('Đồng bộ thất bại.'));
-      return;
-    }
-    if (!mounted) return;
-    switch (status) {
-      case 'ready':
-        await _runSync();
-      case 'needPermission':
-        final ok = await Api.shizukuPermission();
-        if (!mounted) return;
-        if (ok) {
-          await _runSync();
-        } else {
-          toast(context, tr('Chưa được cấp quyền Shizuku.'));
-        }
-      case 'notReady':
-        if (await _ask(tr('Shizuku chưa sẵn sàng'),
-            tr('Mở Shizuku và kích hoạt (qua Gỡ lỗi không dây hoặc máy tính), rồi thử lại. Chưa cài thì tải Shizuku trước.'),
-            tr('Mở Shizuku'))) {
-          await Api.openShizuku();
-        }
-      default:
-        toast(context, tr('Bản Shizuku này quá cũ.'));
-    }
-  }
-
-  Future<void> _runSync() async {
-    setState(() => _syncing = true);
-    try {
-      final n = await Api.shizukuSync();
-      await widget.onRefresh();
-      if (mounted) toast(context, tr('Đã đồng bộ {0} mạng từ máy.', [n]));
-    } catch (_) {
-      if (mounted) toast(context, tr('Đồng bộ thất bại.'));
-    } finally {
-      if (mounted) setState(() => _syncing = false);
-    }
-  }
-
-  Future<bool> _ask(String title, String body, String ok) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: Text(title),
-          content: Text(body),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Huỷ'))),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(ok)),
-          ],
-        ),
-      ) ??
-      false;
 
   @override
   Widget build(BuildContext context) {
@@ -187,17 +127,6 @@ class _HistoryPageState extends State<HistoryPage> {
               icon: const Icon(Icons.public, size: 20, color: NeonColors.purple),
               accent: NeonColors.purple,
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SharePage())),
-            ),
-          ],
-          if (Theme.of(context).platform == TargetPlatform.android) ...[
-            const SizedBox(width: 8),
-            _ToolbarIconBtn(
-              tooltip: tr('Đồng bộ Wi-Fi từ máy'),
-              icon: _syncing
-                  ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.sync_rounded, size: 20, color: NeonColors.cyan),
-              accent: NeonColors.cyan,
-              onPressed: _syncing ? null : _sync,
             ),
           ],
         ]),

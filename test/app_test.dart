@@ -93,40 +93,10 @@ void main() {
     expect(p.remove, ['B']);
   });
 
-  testWidgets('nút đồng bộ: lấy Wi-Fi kèm mật khẩu qua Shizuku', (t) async {
-    final calls = <String>[];
-    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
-      calls.add(c.method);
-      return switch (c.method) {
-        'shizukuStatus' => 'ready',
-        'shizukuSync' => 5,
-        _ => null,
-      };
-    });
-    var refreshed = false;
-    await t.pumpWidget(MaterialApp(home: Scaffold(body:
-        HistoryPage(wifis: const [], current: null, here: null, onRefresh: () async { refreshed = true; }))));
-    await t.tap(find.byTooltip('Đồng bộ Wi-Fi từ máy'));
-    await t.pumpAndSettle();
-    expect(calls, containsAll(['shizukuStatus', 'shizukuSync']));
-    expect(refreshed, isTrue); // nạp xong thì làm mới danh sách
-    expect(find.textContaining('Đã đồng bộ 5 mạng'), findsOneWidget);
-  });
-
-  testWidgets('nút đồng bộ: Shizuku chưa sẵn sàng thì hướng dẫn, không đồng bộ', (t) async {
-    final calls = <String>[];
-    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
-      calls.add(c.method);
-      return c.method == 'shizukuStatus' ? 'notReady' : null;
-    });
-    await t.pumpWidget(MaterialApp(home: Scaffold(body:
+  testWidgets('lịch sử: không còn nút đồng bộ Wi-Fi từ máy (mạng nạp vào không có vị trí)', (t) async {
+    await t.pumpWidget(MaterialApp(theme: ThemeData(platform: TargetPlatform.android), home: Scaffold(body:
         HistoryPage(wifis: const [], current: null, here: null, onRefresh: () async {}))));
-    await t.tap(find.byTooltip('Đồng bộ Wi-Fi từ máy'));
-    await t.pumpAndSettle();
-    expect(find.text('Shizuku chưa sẵn sàng'), findsOneWidget);
-    expect(calls, isNot(contains('shizukuSync'))); // chưa sẵn sàng thì không đọc
-    await t.tap(find.text('Huỷ'));
-    await t.pumpAndSettle();
+    expect(find.byIcon(Icons.sync_rounded), findsNothing);
   });
 
   for (final answer in ['ok', 'failed', 'settings']) {
@@ -440,15 +410,16 @@ void main() {
     expect(needsArea(view, now: now.add(const Duration(minutes: 3)), loaded: loaded), true); // đã cũ
     expect(needsArea((s: 21.05, w: 105.8, n: 21.07, e: 105.82), now: now, loaded: loaded), true); // ra ngoài vùng
 
-    SharedNetwork n(int id, String ssid) => SharedNetwork(
-        id: id, ssid: ssid, password: 'pass1234', security: 'WPA2', lat: 21.01, lng: 105.81,
+    SharedNetwork n(int id, String ssid, [double lat = 21.01, double lng = 105.81]) => SharedNetwork(
+        id: id, ssid: ssid, password: 'pass1234', security: 'WPA2', lat: lat, lng: lng,
         successCount: 1, updatedAt: now, mine: false);
-    final local = [Wifi.from({'ssid': 'Nha', 'lat': 21.0, 'lng': 105.8})];
-    final list = communityWifis([n(1, 'Nha'), n(2, 'Cafe')], local);
-    expect([for (final w in list) w.ssid], ['Cafe']);
-    expect(list.single.shared!.id, 2);
+    // Local 'Nha' ngay cạnh điểm cộng đồng 'Nha' (id 1) -> coi là một, ẩn pin cộng đồng.
+    // 'Nha' id 3 ở xa -> mạng khác cùng tên, vẫn hiện. 'Cafe' (id 2) không có local -> hiện.
+    final local = [Wifi.from({'ssid': 'Nha', 'lat': 21.01, 'lng': 105.81})];
+    final list = communityWifis([n(1, 'Nha'), n(2, 'Cafe'), n(3, 'Nha', 21.5, 106.0)], local);
+    expect([for (final w in list) w.shared!.id], [2, 3]);
     final geo = wifiGeoJson([...local, ...list], null)['features'] as List;
-    expect([for (final f in geo) f['properties']['shared']], [0, 1]);
+    expect([for (final f in geo) f['properties']['shared']], [0, 1, 1]);
   });
 
   testWidgets('bản đồ: hiện mạng cộng đồng, chi tiết có mật khẩu và nút báo cáo', (t) async {

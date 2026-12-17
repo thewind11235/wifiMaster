@@ -362,15 +362,6 @@ class Api {
   /// Quên toàn bộ mật khẩu đã thử-sai của mọi mạng.
   static Future<void> clearAllPasswordCache() => _ch.invokeMethod('clearAllPwCache');
 
-  /// Shizuku (chỉ Android): notInstalled | notRunning | needPermission | ready | unsupported.
-  static Future<String> shizukuStatus() async => await _ch.invokeMethod('shizukuStatus') ?? 'notInstalled';
-  /// Mở app Shizuku, hoặc trang tải nếu chưa cài.
-  static Future<void> openShizuku() => _ch.invokeMethod('openShizuku');
-  /// Xin quyền Shizuku; true nếu được cấp.
-  static Future<bool> shizukuPermission() async => await _ch.invokeMethod('shizukuPermission') ?? false;
-  /// Đọc Wi-Fi đã lưu (kèm mật khẩu) qua Shizuku và nạp vào app; trả số mạng đã nạp.
-  static Future<int> shizukuSync() async => await _ch.invokeMethod('shizukuSync') ?? 0;
-
   /// Tiến độ lần thử mật khẩu, phát từ phía native.
   /// Luồng sự kiện quét: mỗi phần tử là tiến độ (đang thử mật khẩu nào) hoặc một mạng vừa tìm được.
   static Stream<PasswordTestEvent> get passwordTestEvents => _testProgress.map((e) {

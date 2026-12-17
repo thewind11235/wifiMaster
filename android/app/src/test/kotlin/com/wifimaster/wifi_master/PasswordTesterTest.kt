@@ -40,4 +40,31 @@ class PasswordTesterTest {
         assertTrue(out.contains("nhado123"))
         assertTrue(out.none { s -> s.any { ch -> ch.code > 127 } }) // không còn ký tự có dấu
     }
+
+    /** Các biến thể băng tần của cùng một tên đều về một khoá, bất kể dấu/cách viết. */
+    @Test fun bandKeyMergesBandVariants() {
+        val forms = listOf(
+            "Nhà", "Nha", "Nhà 5GHz", "Nha 2.4G", "Nha_5G", "NHA-5G",
+            "Nhà (2.4G)", "Nha5G", "Nha 5Ghz", "Nha_2.4", "Nha 6G",
+        )
+        for (f in forms) assertEquals("khác băng tần phải cùng khoá: '$f'", "nha", PasswordTester.bandKey(f))
+    }
+
+    /** Số đi liền trong tên thật KHÔNG bị cắt (không có 'g', không có dấu phân cách đứng trước). */
+    @Test fun bandKeyKeepsRealNumbers() {
+        assertEquals("shop5", PasswordTester.bandKey("Shop5"))
+        assertEquals("cafe24", PasswordTester.bandKey("Cafe24"))
+        assertEquals("5gstore", PasswordTester.bandKey("5GStore")) // '5g' không ở ranh giới cuối -> giữ
+    }
+
+    /** Số băng tần không kèm 'g' chỉ bị cắt ở CUỐI: "Office 5 sao" (số ở giữa) phải giữ nguyên. */
+    @Test fun bandKeyKeepsMiddleNumberWithoutG() {
+        assertEquals("office5sao", PasswordTester.bandKey("Office 5 sao"))
+    }
+
+    /** Hai tên khác nhau thật sự không được gộp nhầm. */
+    @Test fun bandKeyKeepsDistinctNamesApart() {
+        assertEquals("belletea", PasswordTester.bandKey("Belle Tea"))
+        assertTrue(PasswordTester.bandKey("Home office") != PasswordTester.bandKey("Home"))
+    }
 }

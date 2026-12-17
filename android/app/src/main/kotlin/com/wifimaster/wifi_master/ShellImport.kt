@@ -15,9 +15,8 @@ import org.json.JSONObject
 
 /**
  * Đọc các Wi-Fi hệ thống đã lưu (kèm mật khẩu) bằng quyền shell. App thường không có quyền này
- * (shell có READ_WIFI_CREDENTIAL). Hai lối vào quyền shell:
- *  - [main]: chạy qua adb shell (app_process), xem tool/import_saved_wifi.sh.
- *  - [dumpViaShizuku]: chạy trong app, mượn quyền shell của Shizuku (không cần máy tính).
+ * (shell có READ_WIFI_CREDENTIAL). Lối vào quyền shell: [main] chạy qua adb shell (app_process),
+ * xem tool/import_saved_wifi.sh (web "Đồng bộ qua cáp" dùng đường này).
  */
 object ShellDump {
     @JvmStatic
@@ -28,13 +27,6 @@ object ShellDump {
             val withPw = (0 until out.length()).count { !out.getJSONObject(it).isNull("p") }
             println("${out.length()} mạng, $withPw có mật khẩu")
         } else print(out)
-    }
-
-    /** Đọc Wi-Fi đã lưu qua Shizuku, chạy trong tiến trình app. Trả JSON như [main]. */
-    fun dumpViaShizuku(): String {
-        // Trong app, Android lọc API ẩn khỏi reflection; mở lại để thấy getPrivilegedConfiguredNetworks.
-        org.lsposed.hiddenapibypass.HiddenApiBypass.addHiddenApiExemptions("L")
-        return dump(rikka.shizuku.ShizukuBinderWrapper(service("wifi")), rikka.shizuku.Shizuku.getUid()).toString()
     }
 
     private fun service(name: String): IBinder =

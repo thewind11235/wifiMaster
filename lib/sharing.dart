@@ -179,12 +179,25 @@ void dropCommunity(int id) {
   if (_cache.remove(id) != null) community.value = List.unmodifiable(_cache.values);
 }
 
-/// Mạng cộng đồng để hiện trên bản đồ, bỏ những mạng máy đã có trong lịch sử.
-List<Wifi> communityWifis(List<SharedNetwork> all, Iterable<Wifi> local) {
-  final known = {for (final w in local) w.ssid};
+/// Mạng cộng đồng để hiện trên bản đồ. Chỉ bỏ điểm đã được đại diện bởi một mạng
+/// trong lịch sử (cùng tên VÀ ở gần, ≤[maxMeters]) — tức điểm sẽ được vẽ bằng pin
+/// local. Một mạng cộng đồng trùng tên nhưng ở nơi khác (hoặc mạng local trùng tên
+/// nhưng KHÔNG có vị trí để vẽ) vẫn được giữ, để không bị mất pin như trên web.
+List<Wifi> communityWifis(List<SharedNetwork> all, Iterable<Wifi> local, {double maxMeters = 500}) {
+  final located = [for (final w in local) if (w.hasLocation) w];
+  bool shownLocally(SharedNetwork n) {
+    for (final w in located) {
+      if (w.ssid == n.ssid &&
+          distanceMeters((lat: w.lat!, lng: w.lng!), (lat: n.lat!, lng: n.lng!)) <= maxMeters) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   return [
     for (final n in all)
-      if (n.lat != null && n.lng != null && !known.contains(n.ssid)) Wifi.community(n),
+      if (n.lat != null && n.lng != null && !shownLocally(n)) Wifi.community(n),
   ];
 }
 

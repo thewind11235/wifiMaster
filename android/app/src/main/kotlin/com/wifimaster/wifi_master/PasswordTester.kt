@@ -128,7 +128,16 @@ object PasswordTester {
             //    "Có thể truy cập" (đã lưu trên máy nhưng app chưa có mật khẩu) VÀ cả mạng đang nối
             //    (để xác nhận mật khẩu trong sổ và lưu vào Lịch sử). Không lọc theo tín hiệu.
             //    Sắp mạng mạnh trước để có kết quả sớm.
-            val saved = store.passwordBook().mapTo(HashSet()) { it.first }
+            val book = store.passwordBook()
+            val saved = book.mapTo(HashSet()) { it.first }
+            // Chỉ mục "cùng router khác băng tần": khoá chuẩn hoá (bỏ 2.4G/5G/…) -> mật khẩu đã lưu.
+            // Dùng làm ứng viên ĐẦU TIÊN cho một mạng đích trùng khoá (khả năng trúng rất cao).
+            val byBand = HashMap<String, LinkedHashSet<String>>()
+            for ((s, pw) in book) {
+                if (pw.isEmpty()) continue
+                val k = bandKey(s)
+                if (k.isNotEmpty()) byBand.getOrPut(k) { LinkedHashSet() }.add(pw)
+            }
             val prefs = Prefs.of(ctx)
             // Mật khẩu mẫu để thử: mật khẩu HAY DÙNG trong Lịch sử (đặt cho >=2 mạng), rồi sổ
             // người dùng tự thêm, rồi mật khẩu thông dụng. Gộp qua LinkedHashSet để bỏ trùng.
@@ -162,20 +171,27 @@ object PasswordTester {
             //    biết TỔNG số mật khẩu để hiện "đã thử X/Y" cho người dùng theo dõi còn bao nhiêu.
             val plan = LinkedHashMap<String, List<String>>()
             var skippedPw = 0 // số mật khẩu bị NÉ nhờ nhớ đã-thử-sai trước đó (chỉ ghi log chẩn đoán)
+            var bandHints = 0 // số mạng có gợi ý mật khẩu theo băng tần (chỉ ghi log chẩn đoán)
             for (ssid in targetList) {
                 // Thứ tự thử: mật khẩu có SỐ LẦN THÀNH CÔNG (số mạng đã dùng) cao nhất trước, rồi
                 // giảm dần. sortedByDescending ổn định nên trong nhóm cùng số (kể cả các mật khẩu
                 // suy từ tên mạng, vốn có số lần = 0) vẫn giữ thứ tự gốc: tên mạng trước, mẫu sau.
-                val allPws = LinkedHashSet<String>().apply { addAll(namePasswords(ssid)); addAll(loose) }
+                // Mật khẩu của mạng đã lưu CÙNG TÊN khác băng tần: thử TRƯỚC mọi thứ (tỉ lệ trúng cao),
+                // không để số-lần-thành-công kéo nó xuống dưới. Phần còn lại giữ cách sắp cũ.
+                val bandPws = byBand[bandKey(ssid)]?.toList() ?: emptyList()
+                if (bandPws.isNotEmpty()) bandHints++
+                val rest = LinkedHashSet<String>().apply { addAll(namePasswords(ssid)); addAll(loose) }
+                    .filter { it !in bandPws }
                     .sortedByDescending { counts[it] ?: 0 }
+                val allPws = bandPws + rest
                 val seen = failed[ssid]
-                val pws = if (seen == null) allPws.toList() else allPws.filter { pwKey(ssid, it) !in seen }
+                val pws = if (seen == null) allPws else allPws.filter { pwKey(ssid, it) !in seen }
                 skippedPw += allPws.size - pws.size
                 plan[ssid] = pws
             }
             val totalPw = plan.values.sumOf { it.size }
             var triedPw = 0
-            dbg.appendLine("plan: totalPw=$totalPw skippedByCache=$skippedPw failedCache=${failed.size}")
+            dbg.appendLine("plan: totalPw=$totalPw skippedByCache=$skippedPw failedCache=${failed.size} bandHints=$bandHints")
 
             // 4) Thử từng mạng; với mỗi mạng thử lần lượt mật khẩu đã dựng ở trên.
             //    Dùng chỉ số (while) để người dùng Tạm dừng / sang Mạng kế / lùi Mạng trước được.
@@ -348,6 +364,28 @@ object PasswordTester {
         Normalizer.normalize(s, Normalizer.Form.NFD)
             .replace(Regex("\\p{M}+"), "")
             .replace('đ', 'd').replace('Đ', 'D')
+
+    /**
+     * Khoá so khớp "cùng router, khác băng tần": bỏ token băng tần (2.4G/5G/5GHz/6G…) và mọi
+     * dấu phân cách, để hai tên chỉ khác băng tần đưa về cùng một khoá. "Nhà 5GHz", "Nha_5G",
+     * "Nhà (2.4G)" → "nha". Số đi liền trong tên thật được giữ: "Shop5" → "shop5" (không có 'g',
+     * không có dấu phân cách đứng trước). Token không kèm 'g' chỉ bị cắt khi nằm ở CUỐI tên
+     * ("Home_5", "Home-2.4"), nên "Office 5 sao" không bị đụng tới. Dùng để lấy mật khẩu của một
+     * mạng đã lưu cùng tên khác băng tần làm ứng viên đầu tiên (khả năng trúng rất cao). Rỗng nếu
+     * tên chỉ gồm token băng tần/dấu.
+     */
+    internal fun bandKey(ssid: String): String {
+        var s = stripDiacritics(ssid).lowercase()
+        // 1) Số băng tần kèm 'g'/'ghz' ở bất kỳ đâu: "5g", "2.4ghz", "home5 g", "24g", "5.8g".
+        //    Dùng lookbehind/lookahead thay \b vì '_' là ký tự "word" nên \b không nhận ranh giới ở "nha_5g".
+        //    (?<![0-9]): số băng tần không được nối sau một chữ số khác ("home125g" giữ nguyên).
+        //    (?![0-9a-z]): sau 'g'/'hz' không được là chữ-số ("5gstore", "5ghome" giữ nguyên).
+        s = s.replace(Regex("[\\s_()\\[\\].-]*(?<![0-9])(2\\.?4|5\\.?8|5|6|2|24|60)\\s*g(?:hz)?(?![0-9a-z])"), "")
+        // 2) Số băng tần KHÔNG kèm 'g' nhưng ở CUỐI sau dấu phân cách: "home_5", "home-2.4", "home (5)".
+        s = s.replace(Regex("[\\s_()\\[\\].-]+(2\\.?4|5|6)[\\s)\\]._-]*$"), "")
+        // 3) Bỏ các dấu phân cách / ký tự không phải chữ-số còn lại.
+        return s.filter { it.isLetterOrDigit() }
+    }
 
     /**
      * Thử một cặp (ssid, password) bằng cách bật đúng cấu hình đó rồi chờ máy nối ĐÚNG mạng ấy.

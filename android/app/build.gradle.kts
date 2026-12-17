@@ -59,9 +59,4 @@ flutter {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
-    // Shizuku: mượn quyền shell để đọc Wi-Fi đã lưu ngay trong app, không cần máy tính.
-    implementation("dev.rikka.shizuku:api:13.1.5")
-    implementation("dev.rikka.shizuku:provider:13.1.5")
-    // Bỏ lọc hidden-API để reflection thấy getPrivilegedConfiguredNetworks khi chạy trong app.
-    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
 }

@@ -278,29 +278,6 @@ const translations = <String, (String, String)>{
   'Mã QR chia sẻ': ('Share QR code', 'QR 코드 공유'),
   'Mã QR Wi-Fi': ('Wi-Fi QR code', 'Wi-Fi QR 코드'),
   'Mật khẩu: {0}': ('Password: {0}', '비밀번호: {0}'),
-  'Đồng bộ từ máy': ('Sync from phone', '기기에서 동기화'),
-  'Đồng bộ Wi-Fi từ máy': ('Sync Wi-Fi from phone', '기기의 Wi-Fi 동기화'),
-  'Lấy mật khẩu Wi-Fi điện thoại đã lưu vào app, không cần máy tính. Cần Shizuku.':
-      ('Import the phone\'s saved Wi-Fi passwords into the app, no computer needed. Requires Shizuku.',
-        '컴퓨터 없이 기기에 저장된 Wi-Fi 비밀번호를 앱으로 가져옵니다. Shizuku가 필요합니다.'),
-  'Cần cài Shizuku': ('Shizuku required', 'Shizuku 필요'),
-  'Tính năng này mượn quyền của Shizuku để đọc Wi-Fi đã lưu. Hãy cài Shizuku rồi quay lại.':
-      ('This feature borrows Shizuku\'s permissions to read saved Wi-Fi. Install Shizuku, then come back.',
-        '이 기능은 저장된 Wi-Fi를 읽기 위해 Shizuku 권한을 사용합니다. Shizuku를 설치한 뒤 다시 시도하세요.'),
-  'Tải Shizuku': ('Get Shizuku', 'Shizuku 받기'),
-  'Chưa bật Shizuku': ('Shizuku not running', 'Shizuku가 실행 중이 아님'),
-  'Mở Shizuku và kích hoạt (qua Gỡ lỗi không dây hoặc máy tính), rồi thử lại.':
-      ('Open Shizuku and start it (via wireless debugging or a computer), then try again.',
-        'Shizuku를 열어 (무선 디버깅 또는 컴퓨터로) 실행한 뒤 다시 시도하세요.'),
-  'Mở Shizuku': ('Open Shizuku', 'Shizuku 열기'),
-  'Shizuku chưa sẵn sàng': ('Shizuku not ready', 'Shizuku 준비 안 됨'),
-  'Mở Shizuku và kích hoạt (qua Gỡ lỗi không dây hoặc máy tính), rồi thử lại. Chưa cài thì tải Shizuku trước.':
-      ('Open Shizuku and start it (via wireless debugging or a computer), then try again. Install it first if you haven\'t.',
-        'Shizuku를 열어 (무선 디버깅 또는 컴퓨터로) 실행한 뒤 다시 시도하세요. 설치하지 않았다면 먼저 설치하세요.'),
-  'Chưa được cấp quyền Shizuku.': ('Shizuku permission not granted.', 'Shizuku 권한이 허용되지 않았습니다.'),
-  'Đã đồng bộ {0} mạng từ máy.': ('Synced {0} networks from the phone.', '기기에서 네트워크 {0}개를 동기화했습니다.'),
-  'Đồng bộ thất bại.': ('Sync failed.', '동기화에 실패했습니다.'),
-  'Bản Shizuku này quá cũ.': ('This Shizuku version is too old.', '이 Shizuku 버전이 너무 오래되었습니다.'),
   // Đồng bộ
   'Đồng bộ': ('Sync', '동기화'),
   'Đồng bộ với máy': ('Sync with phone', '휴대전화와 동기화'),

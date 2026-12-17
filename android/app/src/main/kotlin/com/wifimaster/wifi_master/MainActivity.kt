@@ -6,7 +6,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.Uri
 import android.net.wifi.WifiManager
@@ -20,7 +19,6 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import rikka.shizuku.Shizuku
 
 class MainActivity : FlutterActivity() {
     private val main = Handler(Looper.getMainLooper())
@@ -28,16 +26,8 @@ class MainActivity : FlutterActivity() {
     private var permissionResult: MethodChannel.Result? = null
     private var connectResult: MethodChannel.Result? = null
 
-    private var shizukuResult: MethodChannel.Result? = null
-    private val shizukuPerm = Shizuku.OnRequestPermissionResultListener { code, grant ->
-        if (code == SHIZUKU_REQ) {
-            shizukuResult?.success(grant == PackageManager.PERMISSION_GRANTED); shizukuResult = null
-        }
-    }
-
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
-        Shizuku.addRequestPermissionResultListener(shizukuPerm)
         MethodChannel(engine.dartExecutor.binaryMessenger, "wifimaster").setMethodCallHandler { call, r ->
             try { handle(call, r) } catch (e: Exception) { r.error("error", e.message, null) }
         }
@@ -57,11 +47,6 @@ class MainActivity : FlutterActivity() {
         super.onResume()
         WifiMonitor.start(this)
         MonitorService.launch(this)
-    }
-
-    override fun onDestroy() {
-        Shizuku.removeRequestPermissionResultListener(shizukuPerm)
-        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent) }
@@ -190,23 +175,6 @@ class MainActivity : FlutterActivity() {
                 }
                 r.success(null)
             }
-            "shizukuStatus" -> r.success(shizukuStatus())
-            "openShizuku" -> { openShizuku(); r.success(null) }
-            "shizukuPermission" -> when {
-                !Shizuku.pingBinder() -> r.success(false)
-                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED -> r.success(true)
-                shizukuResult != null -> r.success(false)
-                else -> { shizukuResult = r; Shizuku.requestPermission(SHIZUKU_REQ) }
-            }
-            "shizukuSync" ->
-                if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
-                    r.error("shizuku", "Shizuku chưa sẵn sàng", null)
-                } else Thread {
-                    // Không dùng WifiMonitor.io: importJson tự submit vào io rồi chờ (io đơn luồng -> kẹt).
-                    val out = runCatching { ImportProvider.importJson(applicationContext, ShellDump.dumpViaShizuku()) }
-                    out.exceptionOrNull()?.let { android.util.Log.e("wifiMaster", "shizukuSync failed", it) }
-                    main.post { out.fold({ r.success(it) }, { r.error("error", it.message ?: it.javaClass.simpleName, null) }) }
-                }.start()
             "openLocationSettings" -> { startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)); r.success(null) }
             "openAppSettings" -> {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -238,22 +206,6 @@ class MainActivity : FlutterActivity() {
         if (code != 1) return
         WifiMonitor.start(this); MonitorService.launch(this)
         permissionResult?.success(WifiMonitor.hasLocation(this)); permissionResult = null
-    }
-
-    /**
-     * notReady | needPermission | ready (hoặc unsupported với Shizuku quá cũ).
-     * Không dò gói Shizuku: MIUI chặn app nhìn thấy gói khác, nên "chưa cài" và "chưa bật" gộp làm "notReady".
-     */
-    private fun shizukuStatus(): String {
-        if (!Shizuku.pingBinder()) return "notReady"
-        if (Shizuku.isPreV11()) return "unsupported"
-        return if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) "ready" else "needPermission"
-    }
-
-    /** Mở app Shizuku nếu đã cài, không thì mở trang tải. */
-    private fun openShizuku() {
-        val launch = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
-        startActivity(launch ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/")))
     }
 
     @Suppress("DEPRECATION")
@@ -353,9 +305,5 @@ class MainActivity : FlutterActivity() {
         }
         if (out == "cancelled" || out == "failed") Pending.clear(this)
         connectResult?.success(out); connectResult = null
-    }
-
-    companion object {
-        private const val SHIZUKU_REQ = 3 // mã yêu cầu quyền Shizuku (1=vị trí, 2=thêm mạng)
     }
 }
