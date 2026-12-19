@@ -1,17 +1,17 @@
 # Graph Report - wifiMasterz  (2026-12-19)
 
 ## Corpus Check
-- 75 files · ~66,889 words
+- 76 files · ~68,705 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 53 file(s) not represented in the graph (top: .xml 24, (none) 6, .plist 4)
 
 ## Summary
-- 1566 nodes · 2599 edges · 68 communities (41 shown, 27 thin omitted)
+- 1584 nodes · 2665 edges · 72 communities (42 shown, 30 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 44 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ebd5a1a2`
+- Built from commit: `438b3b8b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -56,38 +56,40 @@
 - l10n.dart
 - password_book.dart
 - package:flutter/services.dart
-- WifiJoiner.kt
+- ScanService.kt
 - NetInfo.kt
 - wifi_qr.dart
 - dev_page.dart
 - LocalAdb.kt
 - wifi.dart
-- Helper
-- .send
-- neon_theme.dart
-- .prefs
 - Helper.kt
-- Test
-- PasswordTester.kt
+- places.dart
+- neon_theme.dart
+- Helper
+- WifiMonitor
+- CrackAdb
+- AutoPair
+- .prefs
 - .run
-- Attempt
-- DevService
+- MonitorService
+- .send
+- WifiMonitor.kt
+- .seen
 - .watch
-- Status
-- MapPage
 - AGENTS.md
+- MapPage
 
 ## God Nodes (most connected - your core abstractions)
 1. `WifiStore` - 32 edges
 2. `PairA11yService` - 28 edges
-3. `PasswordTester` - 25 edges
+3. `PasswordTester` - 26 edges
 4. `WifiBridge` - 25 edges
 5. `Helper` - 23 edges
 6. `MainActivity` - 17 edges
 7. `WifiMonitor` - 17 edges
-8. `SmartWifi` - 14 edges
-9. `DevService` - 14 edges
-10. `devStatus()` - 14 edges
+8. `LocalAdb` - 15 edges
+9. `SmartWifi` - 14 edges
+10. `CrackAdb` - 14 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `5. Thứ tự làm đề xuất` --references--> `ShellDump`  [INFERRED]
@@ -104,7 +106,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (68 total, 27 thin omitted)
+## Communities (72 total, 30 thin omitted)
 
 ### Community 0 - "WifiBridge"
 Cohesion: 0.06
@@ -123,8 +125,8 @@ Cohesion: 0.06
 Nodes (31): build, _cancelling, _counts, createState, _ctrl, dispose, _doneBody, _error (+23 more)
 
 ### Community 5 - "SmartWifi.kt"
-Cohesion: 0.06
-Nodes (6): MonitorService, set, Prefs, SmartWifi, BroadcastReceiver, Runnable
+Cohesion: 0.13
+Nodes (4): Prefs, SmartWifi, BroadcastReceiver, Runnable
 
 ### Community 6 - "nearby_page.dart"
 Cohesion: 0.07
@@ -134,9 +136,9 @@ Nodes (28): active, _android, build, _busy, _canScan, _connect, _connectViaSyste
 Cohesion: 0.06
 Nodes (27): action, _changed, createState, didChangeAppLifecycleState, dispose, _grant, _here, _hereAt (+19 more)
 
-### Community 8 - ".handle"
-Cohesion: 0.06
-Nodes (9): MainActivity, StreamHandler, StreamHandler, BroadcastReceiver, done(), Pending, WifiMonitor, NetworkCallback (+1 more)
+### Community 9 - "PasswordTester"
+Cohesion: 0.05
+Nodes (20): Attempt, MATCHED, UNSUPPORTED, WRONG_CONFIRMED, WRONG_INCONCLUSIVE, PasswordTester, BroadcastReceiver, Probe (+12 more)
 
 ### Community 10 - "pubspec.yaml"
 Cohesion: 0.08
@@ -144,7 +146,7 @@ Nodes (23): dependencies, flutter, flutter_localizations, flutter_secure_storage
 
 ### Community 11 - "route_bar.dart"
 Cohesion: 0.08
-Nodes (19): address, addressLoading, _anim, arrived, build, _button, _chip, connected (+11 more)
+Nodes (20): address, addressLoading, _anim, arrived, build, _button, _chip, connected (+12 more)
 
 ### Community 12 - "Advisor"
 Cohesion: 0.13
@@ -179,12 +181,12 @@ Cohesion: 0.18
 Nodes (6): count, main, mode, setPassword, theme, wifis
 
 ### Community 31 - "routes.dart"
-Cohesion: 0.05
-Nodes (35): _cache, client, detailed, find, gap, _key, _nextSlot, of (+27 more)
+Cohesion: 0.07
+Nodes (27): _ask, _busy, client, costing, decodePolyline6, footWithin, gap, _host (+19 more)
 
 ### Community 32 - "ShellImport.kt"
-Cohesion: 0.08
-Nodes (16): ImportProvider, ShellDump, 1. Quyền nền tảng: `WRITE_SECURE_SETTINGS`, 3. Module trợ năng cài/gỡ được, 4. Shizuku tách từ mã nguồn, chạy trong wifiMaster, 5. Thứ tự làm đề xuất, 6. Tham chiếu nhanh trong DevSwitch, Bàn giao: đưa Dev mode, module trợ năng và Shizuku (tách từ mã nguồn) vào wifiMaster (+8 more)
+Cohesion: 0.07
+Nodes (18): ImportProvider, ShellDump, 1. Quyền nền tảng: `WRITE_SECURE_SETTINGS`, 2. Dev mode (không Tailscale), 3. Module trợ năng cài/gỡ được, 4. Shizuku tách từ mã nguồn, chạy trong wifiMaster, 5. Thứ tự làm đề xuất, 6. Tham chiếu nhanh trong DevSwitch (+10 more)
 
 ### Community 33 - "MapHandle"
 Cohesion: 0.50
@@ -216,31 +218,35 @@ Nodes (7): MapView, here, main, mode, theme, view, wifis
 
 ### Community 40 - "community_sheet.dart"
 Cohesion: 0.07
-Nodes (26): SharedNetwork, build, CommunityActions, _CommunityActionsState, CommunityCard, _CommunityCardState, _confirm, _connect (+18 more)
+Nodes (26): SharedNetwork, build, CommunityActions, _CommunityActionsState, _confirm, _connect, _copy, createState (+18 more)
 
 ### Community 41 - "share_page.dart"
 Cohesion: 0.11
 Nodes (16): build, _busy, createState, initState, _load, _match, _page, _password (+8 more)
 
 ### Community 42 - "State"
-Cohesion: 0.14
-Nodes (18): SignInPrompt, _SignInPromptState, VoteButtons, _VoteButtonsState, HistoryPage, _HistoryPageState, PasswordDialog, _PasswordDialogState (+10 more)
+Cohesion: 0.15
+Nodes (16): SignInPrompt, _SignInPromptState, CommunityCard, _CommunityCardState, HistoryPage, _HistoryPageState, PasswordDialog, _PasswordDialogState (+8 more)
 
 ### Community 43 - "l10n.dart"
 Cohesion: 0.20
 Nodes (7): c, containsKey, language, languages, s, tr, translations
 
 ### Community 44 - "password_book.dart"
-Cohesion: 0.10
+Cohesion: 0.11
 Nodes (18): addSamplePassword, _backend, builtinCommonPasswords, commonPasswords, isKnownSample, _kCommonKey, _kKey, local (+10 more)
 
 ### Community 45 - "package:flutter/services.dart"
 Cohesion: 0.20
 Nodes (6): _ch, deviceId, _id, _key, _load, _storage
 
+### Community 46 - "ScanService.kt"
+Cohesion: 0.10
+Nodes (3): StreamHandler, StreamHandler, set
+
 ### Community 47 - "NetInfo.kt"
-Cohesion: 0.07
-Nodes (7): AgentClient, NetInfo, DiscoveryListener, ResolveListener, 2. Dev mode (không Tailscale), Trên máy tính: dùng lại `adbt-agent`, Trên điện thoại
+Cohesion: 0.09
+Nodes (4): NetInfo, DiscoveryListener, ResolveListener, Trên điện thoại
 
 ### Community 48 - "wifi_qr.dart"
 Cohesion: 0.11
@@ -254,41 +260,41 @@ Nodes (29): _agent, _b, build, _call, _card, _conflicts, createState, data (+21 
 Cohesion: 0.22
 Nodes (5): _backend, backupSavedNetworks, _running, syncSavedNetworks, token
 
-### Community 53 - ".send"
-Cohesion: 0.26
-Nodes (4): AutoPair, Target, COMPUTER, SELF
+### Community 52 - "Helper.kt"
+Cohesion: 0.11
+Nodes (3): DevService, HelperResult, text()
+
+### Community 53 - "places.dart"
+Cohesion: 0.12
+Nodes (9): _cache, client, detailed, find, gap, _key, _nextSlot, of (+1 more)
 
 ### Community 54 - "neon_theme.dart"
 Cohesion: 0.05
 Nodes (33): accent, amber, bg, border, build, buildNeonTheme, child, color (+25 more)
 
-### Community 60 - "Attempt"
-Cohesion: 0.18
-Nodes (9): Attempt, MATCHED, UNSUPPORTED, WRONG_CONFIRMED, WRONG_INCONCLUSIVE, Probe, MATCHED, TIMEOUT (+1 more)
-
-### Community 63 - "Status"
-Cohesion: 0.29
-Nodes (7): Result, Status, ERROR, MATCHED, SKIPPED, UNSUPPORTED, WRONG
+### Community 58 - "AutoPair"
+Cohesion: 0.28
+Nodes (4): AutoPair, Target, COMPUTER, SELF
 
 ## Knowledge Gaps
 - **697 isolated node(s):** `MATCHED`, `WRONG`, `UNSUPPORTED`, `SKIPPED`, `ERROR` (+692 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 916 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **27 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 918 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **30 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `PasswordTester` connect `PasswordTester` to `.handle`, `Test`, `PasswordTester.kt`, `Attempt`, `Status`?**
-  _High betweenness centrality (0.062) - this node is a cross-community bridge._
+- **Why does `LocalAdb` connect `LocalAdb.kt` to `CrackAdb`, `.run`, `.send`?**
+  _High betweenness centrality (0.115) - this node is a cross-community bridge._
 - **What connects `MATCHED`, `WRONG`, `UNSUPPORTED` to the rest of the system?**
   _697 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `WifiBridge` be split into smaller, more focused modules?**
   _Cohesion score 0.05727644652250146 - nodes in this community are weakly interconnected._
-- **Why does `LocalAdb` connect `LocalAdb.kt` to `.run`, `.prefs`, `NetInfo.kt`?**
-  _High betweenness centrality (0.055) - this node is a cross-community bridge._
+- **Why does `CrackAdb` connect `CrackAdb` to `PasswordTester`, `LocalAdb.kt`, `log`?**
+  _High betweenness centrality (0.068) - this node is a cross-community bridge._
 - **Should `WifiStore.kt` be split into smaller, more focused modules?**
-  _Cohesion score 0.07678075855689177 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07446808510638298 - nodes in this community are weakly interconnected._
 - **Why does `WifiBridge` connect `WifiBridge` to `SmartWifi.kt`?**
-  _High betweenness centrality (0.053) - this node is a cross-community bridge._
+  _High betweenness centrality (0.063) - this node is a cross-community bridge._
 - **Should `wifi.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.01904761904761905 - nodes in this community are weakly interconnected._

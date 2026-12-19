@@ -28,4 +28,11 @@
     <string name="dev_error">Lỗi: %s</string>
     <string name="dev_module_installed">Đã cài module</string>
     <string name="dev_module_removed">Đã gỡ module</string>
+    <string name="scan_stat_tried">Đã thử %1$d</string>
+    <string name="scan_stat_found">Tìm được %1$d</string>
+    <string name="scan_stat_time">Thời gian %1$s</string>
+    <string name="scan_stat_speed">%1$d/phút</string>
+    <string name="scan_trying">Đang thử: %1$s</string>
+    <string name="scan_stat_net">Mạng %1$d/%2$d</string>
+    <string name="scan_stat_pw">Mật khẩu %1$d/%2$d</string>
 </resources>

@@ -24,6 +24,9 @@ object ScanBridge {
     private var last: Map<String, Any?>? = null            // progress gần nhất (để hiện thông báo + gắn lại)
     private val found = ArrayList<Map<String, Any?>>()
     private var results: List<Map<String, Any?>>? = null
+    @Volatile private var startAt = 0L                      // lúc bắt đầu quét (cho thời gian + tốc độ)
+    @Volatile private var tried = 0                         // tổng số mật khẩu đã thử (mọi mạng)
+    @Volatile private var lastPw = ""                       // nhịp đếm: chỉ tăng [tried] khi đổi (ssid,pw)
 
     /** UI đang nghe (đặt bởi MainActivity khi Flutter lắng nghe wifimaster/test). */
     var sink: EventChannel.EventSink? = null
@@ -32,10 +35,16 @@ object ScanBridge {
 
     fun onStart() {
         running = true; paused = false; last = null; results = null; found.clear()
+        startAt = System.currentTimeMillis(); tried = 0; lastPw = ""
         onUpdate?.invoke()
     }
 
     fun progress(done: Int, total: Int, current: String, password: String, pwDone: Int, pwTotal: Int) {
+        // Đếm mỗi mật khẩu thật sự thử (bỏ nhịp "vào mạng mới" có password rỗng), không đếm trùng.
+        if (password.isNotEmpty()) {
+            val key = "$current\u0000$password"
+            if (key != lastPw) { tried++; lastPw = key }
+        }
         val m = mapOf("type" to "progress", "done" to done, "total" to total,
             "current" to current, "password" to password, "pwDone" to pwDone, "pwTotal" to pwTotal)
         last = m
@@ -66,6 +75,12 @@ object ScanBridge {
 
     /** Số mạng đã tìm được mật khẩu (cho thông báo). */
     fun foundCount(): Int = found.size
+
+    /** Tổng số mật khẩu đã thử trong lần quét này (cho thống kê). */
+    fun triedCount(): Int = tried
+
+    /** Số giây đã trôi từ lúc bắt đầu quét (cho thống kê thời gian + tốc độ). */
+    fun elapsedSec(): Long = if (startAt == 0L) 0 else (System.currentTimeMillis() - startAt) / 1000
 
     /** Toàn bộ trạng thái để UI gắn lại khi mở lại app. */
     fun state(): Map<String, Any?> = mapOf(
@@ -189,7 +204,12 @@ class ScanService : Service() {
         val pwDone = (p?.get("pwDone") as? Int ?: 0)
         val pwTotal = (p?.get("pwTotal") as? Int ?: 0)
         val cur = p?.get("current") as? String ?: ""
+        val curPw = p?.get("password") as? String ?: ""
         val foundN = ScanBridge.foundCount()
+        val triedN = ScanBridge.triedCount()
+        val elapsed = ScanBridge.elapsedSec()
+        val timeStr = "%d:%02d".format(elapsed / 60, elapsed % 60)
+        val speed = if (elapsed > 0) (triedN * 60L / elapsed).toInt() else 0
 
         val title = (if (paused) "⏸️ " else "📡 ") +
             (if (paused) l.getString(R.string.scan_paused) else l.getString(R.string.scan_title))
@@ -213,6 +233,20 @@ class ScanService : Service() {
         big.setTextViewText(R.id.n_title, title)
         big.setTextViewText(R.id.n_sub, subLine)
         big.setProgressBar(R.id.n_progress, pMax, pVal, indet)
+        // Lưới thống kê: mạng x/y, mật khẩu của mạng này x/y, tổng đã thử, số tìm được, thời gian, tốc độ.
+        big.setTextViewText(R.id.n_stat_net, l.getString(R.string.scan_stat_net, if (total > 0) done + 1 else 0, total))
+        big.setTextViewText(R.id.n_stat_pw, l.getString(R.string.scan_stat_pw, pwDone, pwTotal))
+        big.setTextViewText(R.id.n_stat_tried, l.getString(R.string.scan_stat_tried, triedN))
+        big.setTextViewText(R.id.n_stat_found, l.getString(R.string.scan_stat_found, foundN))
+        big.setTextViewText(R.id.n_stat_time, l.getString(R.string.scan_stat_time, timeStr))
+        big.setTextViewText(R.id.n_stat_speed, l.getString(R.string.scan_stat_speed, speed))
+        // Đang thử mật khẩu nào (ẩn khi chưa có / đang tạm dừng).
+        if (curPw.isNotEmpty() && !paused) {
+            big.setViewVisibility(R.id.n_trying, View.VISIBLE)
+            big.setTextViewText(R.id.n_trying, l.getString(R.string.scan_trying, curPw))
+        } else {
+            big.setViewVisibility(R.id.n_trying, View.GONE)
+        }
         if (foundN > 0) {
             big.setViewVisibility(R.id.n_found, View.VISIBLE)
             big.setTextViewText(R.id.n_found, "✓ " + l.getString(R.string.scan_found, foundN))

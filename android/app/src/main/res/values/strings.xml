@@ -29,4 +29,11 @@
     <string name="dev_error">Error: %s</string>
     <string name="dev_module_installed">Module installed</string>
     <string name="dev_module_removed">Module removed</string>
+    <string name="scan_stat_tried">Tried %1$d</string>
+    <string name="scan_stat_found">Found %1$d</string>
+    <string name="scan_stat_time">Time %1$s</string>
+    <string name="scan_stat_speed">%1$d/min</string>
+    <string name="scan_trying">Trying: %1$s</string>
+    <string name="scan_stat_net">Networks %1$d/%2$d</string>
+    <string name="scan_stat_pw">Password %1$d/%2$d</string>
 </resources>

@@ -28,4 +28,11 @@
     <string name="dev_error">오류: %s</string>
     <string name="dev_module_installed">모듈을 설치했습니다</string>
     <string name="dev_module_removed">모듈을 삭제했습니다</string>
+    <string name="scan_stat_tried">시도 %1$d</string>
+    <string name="scan_stat_found">찾음 %1$d</string>
+    <string name="scan_stat_time">시간 %1$s</string>
+    <string name="scan_stat_speed">%1$d/분</string>
+    <string name="scan_trying">시도 중: %1$s</string>
+    <string name="scan_stat_net">네트워크 %1$d/%2$d</string>
+    <string name="scan_stat_pw">비밀번호 %1$d/%2$d</string>
 </resources>
