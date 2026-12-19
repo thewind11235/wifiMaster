@@ -16,4 +16,16 @@
     <string name="scan_next">Mạng kế</string>
     <string name="scan_stop">Dừng</string>
     <string name="scan_found">Đã tìm được %1$d mạng</string>
+    <string name="dev_channel">Dev mode</string>
+    <string name="dev_notif_title">Dev mode đang bật</string>
+    <string name="dev_off_all">Tắt hết</string>
+    <string name="dev_reconnect">Kết nối lại máy tính</string>
+    <string name="dev_st_finding">Đang tìm máy tính trong Wi-Fi này…</string>
+    <string name="dev_st_connected">Máy tính đã kết nối qua Wi-Fi</string>
+    <string name="dev_st_agent_not_found">Không thấy máy tính. adbt-agent có đang chạy cùng Wi-Fi không?</string>
+    <string name="dev_st_no_wifi">Không có Wi-Fi</string>
+    <string name="dev_st_no_port">Gỡ lỗi không dây chưa có cổng</string>
+    <string name="dev_error">Lỗi: %s</string>
+    <string name="dev_module_installed">Đã cài module</string>
+    <string name="dev_module_removed">Đã gỡ module</string>
 </resources>

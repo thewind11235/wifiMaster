@@ -365,7 +365,6 @@ const translations = <String, (String, String)>{
   'Thu gọn': ('Collapse', '접기'),
   'Mở rộng': ('Expand', '펼치기'),
   'Vị trí của tôi': ('My location', '내 위치'),
-  'Dữ liệu bản đồ': ('Map data', '지도 데이터'),
   'Chỉ đường': ('Routing', '경로'),
   // Lỗi từ phần native
   'Chưa cấp quyền vị trí': ('Location permission not granted', '위치 권한이 없습니다'),
@@ -481,4 +480,143 @@ const translations = <String, (String, String)>{
     '이 기기는 일부 네트워크의 자동 테스트를 차단합니다. Wi-Fi 설정에서 직접 연결하세요.',
   ),
   'Tìm thấy {0} mật khẩu đúng': ('Found {0} correct passwords', '올바른 비밀번호 {0}개를 찾았습니다'),
+  // Dev mode
+  'Nhà phát triển': ('Developer', '개발자'),
+  'Dev mode': ('Dev mode', 'Dev mode'),
+  'Gỡ lỗi qua Wi-Fi, module trợ năng, nhập Wi-Fi kèm mật khẩu không cần cáp.': (
+    'Debugging over Wi-Fi, accessibility module, import Wi-Fi with passwords without a cable.',
+    'Wi-Fi 디버깅, 접근성 모듈, 케이블 없이 비밀번호와 함께 Wi-Fi 가져오기.',
+  ),
+  'Quyền': ('Permission', '권한'),
+  'Đã có quyền WRITE_SECURE_SETTINGS': (
+    'WRITE_SECURE_SETTINGS granted',
+    'WRITE_SECURE_SETTINGS 권한 있음',
+  ),
+  'Chưa cấp quyền WRITE_SECURE_SETTINGS': (
+    'WRITE_SECURE_SETTINGS not granted',
+    'WRITE_SECURE_SETTINGS 권한이 없습니다',
+  ),
+  'Cắm cáp vào máy tính và chạy lệnh này một lần:': (
+    'Connect the phone to a computer and run this once:',
+    '휴대전화를 컴퓨터에 연결하고 이 명령을 한 번 실행하세요:',
+  ),
+  'Sao chép': ('Copy', '복사'),
+  'Đã sao chép': ('Copied', '복사했습니다'),
+  'Module trợ năng': ('Accessibility module', '접근성 모듈'),
+  'Đã cài module': ('Module installed', '모듈 설치됨'),
+  'Chưa cài module': ('Module not installed', '모듈이 설치되지 않음'),
+  'Dịch vụ đang bật': ('Service is on', '서비스 켜짐'),
+  'Dịch vụ đang tắt, chỉ bật khi cần': (
+    'Service is off, turned on only when needed',
+    '서비스 꺼짐, 필요할 때만 켜짐',
+  ),
+  'Tự đọc mã pair và tự bấm Cho phép trong Cài đặt. Gỡ được khi dùng app ngân hàng.': (
+    'Reads the pairing code and taps Allow in Settings for you. Remove it when using banking apps.',
+    '설정에서 페어링 코드를 읽고 허용을 대신 누릅니다. 은행 앱을 쓸 때는 삭제하세요.',
+  ),
+  'Gỡ': ('Remove', '삭제'),
+  'Cài': ('Install', '설치'),
+  'Cho phép wifiMaster cài ứng dụng, rồi bấm Cài lại': (
+    'Allow wifiMaster to install apps, then tap Install again',
+    'wifiMaster의 앱 설치를 허용한 후 설치를 다시 누르세요',
+  ),
+  'Gỡ module trợ năng?': ('Remove the accessibility module?', '접근성 모듈을 삭제할까요?'),
+  'App ngân hàng có thể chặn máy có app trợ năng cài ngoài CH Play, kể cả khi đang tắt. Gỡ module để dùng app ngân hàng; lần sau wifiMaster cài lại được.': (
+    'Banking apps may block phones with an accessibility app installed outside Google Play, even when it is off. Remove the module to use banking apps; wifiMaster can install it again later.',
+    '은행 앱은 Google Play 외부에서 설치된 접근성 앱이 있으면 꺼져 있어도 차단할 수 있습니다. 은행 앱을 쓰려면 모듈을 삭제하세요. 나중에 wifiMaster가 다시 설치할 수 있습니다.',
+  ),
+  'Giữ lại': ('Keep', '유지'),
+  'Bật Developer options, USB và Gỡ lỗi không dây; máy tính cùng Wi-Fi tự adb connect.': (
+    'Turns on Developer options, USB and wireless debugging; a computer on the same Wi-Fi connects with adb automatically.',
+    '개발자 옵션, USB 및 무선 디버깅을 켭니다. 같은 Wi-Fi의 컴퓨터가 자동으로 adb 연결합니다.',
+  ),
+  'Developer options': ('Developer options', '개발자 옵션'),
+  'Gỡ lỗi USB': ('USB debugging', 'USB 디버깅'),
+  'Gỡ lỗi không dây': ('Wireless debugging', '무선 디버깅'),
+  'Kết nối lại máy tính': ('Reconnect computer', '컴퓨터 다시 연결'),
+  'Pair với máy tính': ('Pair with computer', '컴퓨터와 페어링'),
+  'Đang mở hộp mã pair…': (
+    'Opening the pairing code dialog…',
+    '페어링 코드 창을 여는 중…',
+  ),
+  'Đang gửi mã {0}…': ('Sending code {0}…', '코드 {0} 전송 중…'),
+  'Đã pair với máy tính': ('Paired with computer', '컴퓨터와 페어링했습니다'),
+  'Máy tính mới: tự đọc mã pair và gửi cho adbt-agent.': (
+    'New computer: reads the pairing code and sends it to adbt-agent.',
+    '새 컴퓨터: 페어링 코드를 읽어 adbt-agent로 보냅니다.',
+  ),
+  'Máy tính đã kết nối qua Wi-Fi': (
+    'Computer connected over Wi-Fi',
+    'Wi-Fi로 컴퓨터가 연결됨',
+  ),
+  'Không thấy máy tính. adbt-agent có đang chạy cùng Wi-Fi không?': (
+    'No computer found. Is adbt-agent running on the same Wi-Fi?',
+    '컴퓨터를 찾을 수 없습니다. 같은 Wi-Fi에서 adbt-agent가 실행 중인가요?',
+  ),
+  'Không có Wi-Fi': ('Not on Wi-Fi', 'Wi-Fi에 연결되지 않음'),
+  'Gỡ lỗi không dây chưa có cổng': (
+    'Wireless debugging has no port yet',
+    '무선 디버깅 포트가 아직 없습니다',
+  ),
+  'Đang tìm máy tính trong Wi-Fi này…': (
+    'Looking for your computer on this Wi-Fi…',
+    '이 Wi-Fi에서 컴퓨터를 찾는 중…',
+  ),
+  'Nhập Wi-Fi đã lưu': ('Import saved Wi-Fi', '저장된 Wi-Fi 가져오기'),
+  'Đọc mọi Wi-Fi điện thoại đã lưu, kèm mật khẩu, bằng quyền shell ngay trên máy: không cần cáp. Tạm bật Gỡ lỗi không dây rồi trả lại như cũ. Lần đầu wifiMaster tự pair với chính máy (cần module).': (
+    'Reads every Wi-Fi network saved on the phone, with passwords, using shell access on the phone itself: no cable needed. Wireless debugging is turned on briefly, then restored. The first time, wifiMaster pairs with the phone by itself (needs the module).',
+    '휴대전화 자체의 셸 권한으로 저장된 모든 Wi-Fi를 비밀번호와 함께 읽습니다. 케이블이 필요 없습니다. 무선 디버깅을 잠시 켰다가 원래대로 돌립니다. 처음에는 wifiMaster가 휴대전화와 직접 페어링합니다(모듈 필요).',
+  ),
+  'Nhập ngay': ('Import now', '지금 가져오기'),
+  'Đã nhập {0} mạng': ('Imported {0} networks', '네트워크 {0}개를 가져왔습니다'),
+  'Đang bật Gỡ lỗi không dây…': (
+    'Turning on wireless debugging…',
+    '무선 디버깅을 켜는 중…',
+  ),
+  'Đang tự pair với chính máy…': (
+    'Pairing with this phone…',
+    '이 휴대전화와 페어링하는 중…',
+  ),
+  'Đang kết nối adb…': ('Connecting adb…', 'adb 연결 중…'),
+  'Đang đọc Wi-Fi đã lưu…': ('Reading saved Wi-Fi…', '저장된 Wi-Fi를 읽는 중…'),
+  'Đang nhập vào wifiMaster…': (
+    'Importing into wifiMaster…',
+    'wifiMaster로 가져오는 중…',
+  ),
+  'Cần bật Wi-Fi: Gỡ lỗi không dây chỉ chạy trên Wi-Fi': (
+    'Turn on Wi-Fi: wireless debugging only works on Wi-Fi',
+    'Wi-Fi를 켜세요: 무선 디버깅은 Wi-Fi에서만 작동합니다',
+  ),
+  'Cần cài module trợ năng để tự đọc mã pair': (
+    'Install the accessibility module to read the pairing code',
+    '페어링 코드를 읽으려면 접근성 모듈을 설치하세요',
+  ),
+  'Không bật được dịch vụ trợ năng của module': (
+    "Could not turn on the module's accessibility service",
+    '모듈의 접근성 서비스를 켤 수 없습니다',
+  ),
+  'Không đọc được mã pair trong Cài đặt': (
+    'Could not read the pairing code in Settings',
+    '설정에서 페어링 코드를 읽을 수 없습니다',
+  ),
+  'Không thấy cổng pair': ('Pairing port not found', '페어링 포트를 찾을 수 없습니다'),
+  'Pair thất bại': ('Pairing failed', '페어링 실패'),
+  'Không kết nối được adb': ('Could not connect adb', 'adb에 연결할 수 없습니다'),
+  'Lệnh shell thất bại': ('Shell command failed', '셸 명령 실패'),
+  'Đang pair, thử lại sau': (
+    'Already pairing, try again later',
+    '이미 페어링 중입니다. 나중에 다시 시도하세요',
+  ),
+  'Chỉ bật Dev mode ở một app (wifiMaster hoặc DevSwitch). adb trong app: libadb-android (Apache-2.0).': (
+    'Turn on Dev mode in only one app (wifiMaster or DevSwitch). In-app adb: libadb-android (Apache-2.0).',
+    'Dev mode는 한 앱(wifiMaster 또는 DevSwitch)에서만 켜세요. 앱 내 adb: libadb-android (Apache-2.0).',
+  ),
+  'Có mạng đã lưu trong app nhưng mật khẩu khác với trên máy. Chọn mạng muốn ghi đè trước khi nhập.': ('Some networks in the app have a different password from the phone. Choose which ones to overwrite before importing.', '앱에 저장된 일부 네트워크의 비밀번호가 휴대전화와 다릅니다. 가져오기 전에 덮어쓸 네트워크를 선택하세요.'),
+  'Chọn mạng': ('Choose networks', '네트워크 선택'),
+  'Mật khẩu khác nhau': ('Different passwords', '다른 비밀번호'),
+  'Đọc được {0} mạng, {1} mạng mới. {2} mạng đã có trong app nhưng mật khẩu khác: đánh dấu mạng muốn dùng mật khẩu trên máy, mạng không đánh dấu giữ mật khẩu trong app.': ("Read {0} networks, {1} new. {2} networks are already in the app with a different password: tick the ones that should use the phone's password; unticked ones keep the app's password.", '네트워크 {0}개를 읽었고 {1}개는 새 네트워크입니다. {2}개는 앱에 이미 있지만 비밀번호가 다릅니다. 휴대전화 비밀번호를 쓸 네트워크를 선택하세요. 선택하지 않은 네트워크는 앱의 비밀번호를 유지합니다.'),
+  'Trong app: {0}': ('In the app: {0}', '앱: {0}'),
+  'Trên máy: {0}': ('On the phone: {0}', '휴대전화: {0}'),
+  'Nhập, giữ mật khẩu trong app': ("Import, keep the app's passwords", '가져오기, 앱 비밀번호 유지'),
+  'Nhập, ghi đè {0} mạng': ('Import, overwrite {0} networks', '가져오기, 네트워크 {0}개 덮어쓰기'),
 };

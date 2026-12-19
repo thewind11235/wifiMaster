@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">wifiMaster 모듈</string>
+    <string name="a11y_label">wifiMaster 자동화</string>
+    <string name="a11y_desc">wifiMaster가 필요할 때만 사용합니다: 설정 → 무선 디버깅에서 페어링 코드를 읽고, Dev mode가 켜져 있는 동안 \"이 네트워크에서 무선 디버깅을 허용할까요?\" 창의 허용과 HyperOS \"USB로 설치\" 창의 설치를 누릅니다. 사용 후 wifiMaster가 서비스를 끕니다. 은행 앱을 쓰기 전에 이 모듈을 삭제하세요.</string>
+</resources>

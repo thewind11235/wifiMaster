@@ -143,6 +143,12 @@ class WifiStore private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "wifi.
         upsert(ssid, ContentValues().apply { put("password", password.ifEmpty { null }?.let(Vault::seal)) })
 
     /** Mọi cặp (ssid, mật khẩu) đã lưu trong SQLite, để thử cho mạng đang thấy. */
+    /** Mọi SSID đang có, kèm mật khẩu (null nếu chưa có). Dùng để so trước khi nhập. */
+    fun passwords(): Map<String, String?> =
+        readableDatabase.rawQuery("SELECT ssid, password FROM wifi", null).use { c ->
+            buildMap { while (c.moveToNext()) put(c.getString(0), if (c.isNull(1)) null else Vault.open(c.getString(1))) }
+        }
+
     fun passwordBook(): List<Pair<String, String>> =
         readableDatabase.rawQuery("SELECT ssid, password FROM wifi WHERE password IS NOT NULL", null).use { c ->
             buildList { while (c.moveToNext()) add(c.getString(0) to Vault.open(c.getString(1))) }

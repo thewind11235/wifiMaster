@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'account.dart';
+import 'dev_page.dart';
 import 'l10n.dart';
 import 'neon_theme.dart';
 import 'passwords_page.dart';
@@ -164,16 +165,20 @@ class _SettingsPageState extends State<SettingsPage> with WidgetsBindingObserver
                   ),
               ]),
             ),
-          // Giấy phép OSM yêu cầu ghi nguồn; người dùng muốn bản đồ sạch nên đặt ở đây.
-          _header(tr('Dữ liệu bản đồ'), color: NeonColors.textSecondary),
-          NeonCard(
-            margin: const EdgeInsets.symmetric(horizontal: 14),
-            padding: const EdgeInsets.all(14),
-            child: Text(
-              '© OpenStreetMap contributors\nOpenFreeMap © OpenMapTiles\n${tr('Chỉ đường')}: OSRM, Valhalla (FOSSGIS)\n${tr('Địa chỉ')}: Nominatim',
-              style: const TextStyle(color: NeonColors.textSecondary, fontSize: 12, height: 1.5),
+          if (s != null && !s.ios) ...[
+            _header(tr('Nhà phát triển'), color: NeonColors.purple),
+            NeonCard(
+              accent: NeonColors.purple,
+              margin: const EdgeInsets.symmetric(horizontal: 14),
+              child: ListTile(
+                leading: const NeonIconBox(icon: Icons.developer_mode_rounded, color: NeonColors.purple, size: 38, iconSize: 20),
+                title: Text(tr('Dev mode'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(tr('Gỡ lỗi qua Wi-Fi, module trợ năng, nhập Wi-Fi kèm mật khẩu không cần cáp.'), style: const TextStyle(color: NeonColors.textSecondary, fontSize: 12)),
+                trailing: const Icon(Icons.chevron_right_rounded, color: NeonColors.purple),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DevPage())),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

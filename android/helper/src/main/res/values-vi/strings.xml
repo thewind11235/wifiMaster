@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Module wifiMaster</string>
+    <string name="a11y_label">Tự động hoá của wifiMaster</string>
+    <string name="a11y_desc">Chỉ wifiMaster dùng, và chỉ trong lúc cần: đọc mã pair trong Cài đặt → Gỡ lỗi không dây, bấm Cho phép ở hộp \"Cho phép gỡ lỗi không dây trên mạng này?\" và bấm Cài đặt ở hộp \"Cài qua USB\" của HyperOS khi đang bật Dev mode. wifiMaster tự tắt dịch vụ sau đó; hãy gỡ module này trước khi dùng app ngân hàng.</string>
+</resources>

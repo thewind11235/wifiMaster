@@ -17,4 +17,16 @@
     <string name="scan_next">Next</string>
     <string name="scan_stop">Stop</string>
     <string name="scan_found">Found %1$d network(s)</string>
+    <string name="dev_channel">Dev mode</string>
+    <string name="dev_notif_title">Dev mode is on</string>
+    <string name="dev_off_all">Turn all off</string>
+    <string name="dev_reconnect">Reconnect computer</string>
+    <string name="dev_st_finding">Looking for your computer on this Wi-Fi…</string>
+    <string name="dev_st_connected">Computer connected over Wi-Fi</string>
+    <string name="dev_st_agent_not_found">No computer found. Is adbt-agent running on the same Wi-Fi?</string>
+    <string name="dev_st_no_wifi">Not on Wi-Fi</string>
+    <string name="dev_st_no_port">Wireless debugging has no port yet</string>
+    <string name="dev_error">Error: %s</string>
+    <string name="dev_module_installed">Module installed</string>
+    <string name="dev_module_removed">Module removed</string>
 </resources>

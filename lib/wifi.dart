@@ -396,4 +396,9 @@ class Api {
   static Future<void> open(String what) => _ch.invokeMethod('open$what');
 
   static Future<void> copy(String text) => Clipboard.setData(ClipboardData(text: text));
+
+  /// Dev mode, module trợ năng và nhập Wi-Fi qua adb trên chính máy (Android). Xem dev_page.dart.
+  static Future<Map<String, dynamic>> devStatus() async =>
+      await _ch.invokeMapMethod<String, dynamic>('dev_status') ?? const {};
+  static Future<Object?> dev(String method, [Map<String, Object?>? args]) => _ch.invokeMethod(method, args);
 }

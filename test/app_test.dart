@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:wifi_master/account.dart';
 import 'package:wifi_master/auth.dart';
 import 'package:wifi_master/backend.dart';
+import 'package:wifi_master/dev_page.dart';
 import 'package:wifi_master/history_page.dart';
 import 'package:wifi_master/l10n.dart';
 import 'package:wifi_master/main.dart';
@@ -750,6 +751,88 @@ void main() {
         expect(vi.hasMatch(line), isFalse, reason: '${f.path}: $line');
       }
     }
+  });
+
+  testWidgets('dev mode: chưa có quyền thì hiện lệnh cấp quyền, các nút bị khoá', (t) async {
+    final calls = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+      calls.add(c.method);
+      return c.method == 'dev_status' ? {'permission': false, 'grantCommand': 'adb shell pm grant x', 'module': false} : null;
+    });
+    t.view.physicalSize = const Size(800, 2400); // cả trang trên một màn hình
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(const MaterialApp(home: DevPage()));
+    await t.pump();
+    expect(find.widgetWithText(SelectableText, 'adb shell pm grant x'), findsOneWidget);
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged, isNull);
+    await t.tap(find.text(tr('Nhập ngay')));
+    expect(calls, isNot(contains('shell_import')));
+    await t.pumpWidget(const SizedBox()); // dừng Timer làm mới trạng thái
+  });
+
+  testWidgets('dev mode: có quyền thì nhập Wi-Fi và báo số mạng', (t) async {
+    final calls = <String>[];
+    var state = '';
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+      calls.add(c.method);
+      if (c.method == 'shell_import') state = 'running';
+      return c.method == 'dev_status'
+          ? {'permission': true, 'module': true, 'shellState': state, 'shellMsg': 'reading', 'shellCount': 7}
+          : null;
+    });
+    t.view.physicalSize = const Size(800, 2400); // cả trang trên một màn hình
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(const MaterialApp(home: DevPage()));
+    await t.pump();
+    await t.tap(find.text(tr('Nhập ngay')));
+    await t.pump();
+    expect(calls, contains('shell_import'));
+    expect(find.text(tr('Đang đọc Wi-Fi đã lưu…')), findsOneWidget);
+    state = 'done';
+    await t.pump(const Duration(seconds: 1));
+    await t.pump();
+    expect(find.text(tr('Đã nhập {0} mạng', [7])), findsWidgets);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('dev mode: mạng trùng mật khẩu khác thì hỏi, chỉ ghi đè mạng được chọn', (t) async {
+    final calls = <MethodCall>[];
+    var state = 'running';
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('wifimaster'), (c) async {
+      calls.add(c);
+      return switch (c.method) {
+        'dev_status' => {'permission': true, 'module': true, 'shellState': state, 'shellMsg': 'reading', 'shellCount': 3},
+        'shell_review' => {
+            'total': 3,
+            'new': 1,
+            'conflicts': [
+              {'ssid': 'Nha', 'current': 'cu12345678', 'phone': 'moi12345678'},
+              {'ssid': 'Quan', 'current': 'a1234567', 'phone': 'b1234567'},
+            ],
+          },
+        _ => null,
+      };
+    });
+    t.view.physicalSize = const Size(800, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(const MaterialApp(home: DevPage()));
+    await t.pump();
+    state = 'review';
+    await t.pump(const Duration(seconds: 1)); // lần làm mới thấy "review" -> mở màn hình chọn
+    await t.pumpAndSettle();
+    expect(find.byType(ImportReviewPage), findsOneWidget);
+    expect(find.text(tr('Trên máy: {0}', ['moi12345678'])), findsOneWidget);
+    await t.tap(find.text('Nha'));
+    await t.pump();
+    await t.tap(find.text(tr('Nhập, ghi đè {0} mạng', [1])));
+    state = 'done';
+    await t.pumpAndSettle();
+    final apply = calls.lastWhere((c) => c.method == 'shell_apply');
+    expect(apply.arguments, {'overwrite': ['Nha']});
+    await t.pumpWidget(const SizedBox());
   });
 
   test('quét thông minh: đang kết nối, đã biết, rồi theo tín hiệu', () {

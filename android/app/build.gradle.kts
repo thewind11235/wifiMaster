@@ -57,6 +57,22 @@ flutter {
     source = "../.."
 }
 
+// Đóng gói APK module trợ năng (:helper) vào assets/helper.apk để wifiMaster tự cài / gỡ.
+// Module ký bằng khoá debug, cùng khoá với app chính (release cũng đang ký bằng khoá debug).
+val helperAssets = layout.buildDirectory.dir("generated/helperAssets")
+val copyHelperApk = tasks.register<Copy>("copyHelperApk") {
+    dependsOn(":helper:assembleDebug")
+    from(project(":helper").layout.buildDirectory.file("outputs/apk/debug/helper-debug.apk"))
+    into(helperAssets)
+    rename { "helper.apk" }
+}
+android.sourceSets.getByName("main").assets.srcDir(helperAssets.get().asFile) // thư mục cố định; preBuild lo chép trước
+tasks.named("preBuild") { dependsOn(copyHelperApk) }
+
 dependencies {
+    // adb client trong app: tự pair và chạy lệnh dưới quyền shell qua Wireless debugging của chính máy.
+    implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
+    implementation("org.conscrypt:conscrypt-android:2.5.3") // libadb dùng qua reflection cho TLS
+    implementation("org.bouncycastle:bcpkix-jdk15to18:1.81") // tạo chứng chỉ tự ký cho khoá adb
     testImplementation("junit:junit:4.13.2")
 }

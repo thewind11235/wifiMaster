@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">wifiMaster module</string>
+    <string name="a11y_label">wifiMaster automation</string>
+    <string name="a11y_desc">Used by wifiMaster only while needed: reads the pairing code in Settings → Wireless debugging, taps Allow on the system \"Allow wireless debugging on this network?\" prompt and Install on the HyperOS \"Install via USB\" prompt while Dev mode is on. wifiMaster turns it off afterwards; uninstall this module before using banking apps.</string>
+</resources>

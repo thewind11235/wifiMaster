@@ -14,6 +14,12 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import com.wifimaster.wifi_master.dev.AutoPair
+import com.wifimaster.wifi_master.dev.DevController
+import com.wifimaster.wifi_master.dev.DevService
+import com.wifimaster.wifi_master.dev.Helper
+import com.wifimaster.wifi_master.dev.SelfShell
+import com.wifimaster.wifi_master.dev.devStatus
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -47,6 +53,10 @@ class MainActivity : FlutterActivity() {
         super.onResume()
         WifiMonitor.start(this)
         MonitorService.launch(this)
+        // Dev mode đang bật mà service đã mất (cập nhật app, hệ thống dừng): chạy lại để canh chừng.
+        if (!DevService.running && DevController.wantOn(this)) {
+            try { startForegroundService(Intent(this, DevService::class.java)) } catch (_: Exception) {}
+        }
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent) }
@@ -196,6 +206,31 @@ class MainActivity : FlutterActivity() {
                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                 }
                 r.success(null)
+            }
+            // Dev mode, module trợ năng và lệnh shell trên chính máy (xem docs/devswitch-shizuku-handoff.md).
+            "dev_status" -> r.success(devStatus(this))
+            "dev_on" -> {
+                if (!DevController.hasPermission(this)) { r.error("permission", "WRITE_SECURE_SETTINGS", null); return }
+                DevController.turnOn(applicationContext); r.success(null)
+            }
+            "dev_off" -> { DevController.turnOff(applicationContext); r.success(null) }
+            "dev_reconnect" -> {
+                if (DevController.wantOn(this)) startForegroundService(
+                    Intent(this, DevService::class.java).setAction(DevService.ACTION_RECONNECT)
+                )
+                r.success(null)
+            }
+            "dev_pair_computer" -> { AutoPair.startComputer(applicationContext); r.success(null) }
+            "module_install" -> r.success(Helper.install(applicationContext))
+            "module_uninstall" -> { Helper.uninstall(applicationContext); r.success(null) }
+            // Nhập Wi-Fi đã lưu kèm mật khẩu qua adb trong app (không cần cáp). Tiến độ: dev_status.
+            "shell_import" -> { SelfShell.start(applicationContext); r.success(null) }
+            // Mạng trùng có mật khẩu khác: Dart hỏi người dùng rồi gửi danh sách được ghi đè (null = huỷ).
+            "shell_review" -> r.success(SelfShell.reviewData())
+            "shell_apply" -> {
+                val list = c.argument<List<String>>("overwrite")?.toSet()
+                val app = applicationContext
+                Thread { SelfShell.apply(app, list); main.post { r.success(null) } }.start()
             }
             else -> r.notImplemented()
         }

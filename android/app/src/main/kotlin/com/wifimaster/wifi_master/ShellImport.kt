@@ -109,7 +109,10 @@ class ImportProvider : ContentProvider() {
          * Gộp JSON của [ShellDump] và nạp vào kho; trả số mạng đã nạp. KHÔNG ghi log nội dung mật khẩu.
          * Gọi ngoài luồng [WifiMonitor.io] (hàm tự submit vào io rồi chờ).
          */
-        fun importJson(ctx: Context, text: String): Int {
+        fun importJson(ctx: Context, text: String): Int = importItems(ctx, parse(text))
+
+        /** Gộp JSON của [ShellDump] thành (ssid, bảo mật, mật khẩu), mỗi SSID một mục. */
+        fun parse(text: String): List<Triple<String, String, String?>> {
             val arr = JSONArray(text)
             // Một SSID có thể có nhiều cấu hình bảo mật: ưu tiên bản có mật khẩu.
             val items = LinkedHashMap<String, Triple<String, String, String?>>()
@@ -122,7 +125,12 @@ class ImportProvider : ContentProvider() {
                     t.second in setOf("OPEN", "WPA2") && (t.third != null || pw == null)
                 items[t.first] = Triple(t.first, if (base) t.second else old!!.second, pw)
             }
-            WifiMonitor.io.submit { WifiStore.get(ctx).import(items.values.toList()) }.get()
+            return items.values.toList()
+        }
+
+        /** Nạp vào kho (cập nhật mạng đã có theo SSID, chưa có thì thêm). Mật khẩu null = giữ mật khẩu cũ. */
+        fun importItems(ctx: Context, items: List<Triple<String, String, String?>>): Int {
+            WifiMonitor.io.submit { WifiStore.get(ctx).import(items) }.get()
             WifiStore.notifyChange()
             Log.i("wifiMaster", "imported ${items.size} networks")
             return items.size

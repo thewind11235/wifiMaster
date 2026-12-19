@@ -24,3 +24,5 @@ plugins {
 }
 
 include(":app")
+// Module trợ năng cài/gỡ được (app phụ com.wifimaster.helper), đóng gói sẵn trong app chính.
+include(":helper")

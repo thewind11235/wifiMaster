@@ -14,15 +14,15 @@
     "ast_empty": true
   },
   "android/app/build.gradle.kts": {
-    "mtime": 1797395824.4912918,
-    "seen": 1797395909.538141,
-    "ast_hash": "22c4b2f9aa44b8787aa4073c6c5866df",
+    "mtime": 1797661110.5925276,
+    "seen": 1797661504.1810539,
+    "ast_hash": "5b0ac66dbb8cc71ede35554378435c97",
     "semantic_hash": ""
   },
   "android/app/src/main/kotlin/com/wifimaster/wifi_master/MainActivity.kt": {
-    "mtime": 1797395824.4288015,
-    "seen": 1797395909.538142,
-    "ast_hash": "d978ae54be2f9076e79b55b050b2b9fc",
+    "mtime": 1797663284.7734113,
+    "seen": 1797663432.4345868,
+    "ast_hash": "1f861f2dd0d03272f82f1baaf08eebbd",
     "semantic_hash": ""
   },
   "android/app/src/main/kotlin/com/wifimaster/wifi_master/MonitorService.kt": {
@@ -32,9 +32,9 @@
     "semantic_hash": ""
   },
   "android/app/src/main/kotlin/com/wifimaster/wifi_master/ShellImport.kt": {
-    "mtime": 1797395824.467758,
-    "seen": 1797395909.5381482,
-    "ast_hash": "3f6573e2870ca12900e3ae654c559db7",
+    "mtime": 1797663284.7727323,
+    "seen": 1797663432.4345899,
+    "ast_hash": "f6bf41f15581a13dfc7d5a8a5874c62d",
     "semantic_hash": ""
   },
   "android/app/src/main/kotlin/com/wifimaster/wifi_master/WifiMonitor.kt": {
@@ -44,22 +44,22 @@
     "semantic_hash": ""
   },
   "android/app/src/main/kotlin/com/wifimaster/wifi_master/WifiStore.kt": {
-    "mtime": 1797358910.0019097,
-    "seen": 1797359059.115146,
-    "ast_hash": "bf4ad73af5c90af2e5331b3cec0af2f8",
+    "mtime": 1797663284.7730088,
+    "seen": 1797663432.434593,
+    "ast_hash": "57d6fbf421c07ba117e06385444b8212",
     "semantic_hash": ""
   },
   "android/build.gradle.kts": {
-    "mtime": 1796870380.4922094,
-    "seen": 1796871131.748988,
-    "ast_hash": "f11f360aed44d4f6871b398346af14f0",
-    "semantic_hash": "f11f360aed44d4f6871b398346af14f0"
+    "mtime": 1797660820.472948,
+    "seen": 1797661504.18107,
+    "ast_hash": "16a11911efd8a894e0d7af019e0f253f",
+    "semantic_hash": ""
   },
   "android/settings.gradle.kts": {
-    "mtime": 1796870380.4912794,
-    "seen": 1796871131.749003,
-    "ast_hash": "4440672748462857e9bdbbf5fd06fe1a",
-    "semantic_hash": "4440672748462857e9bdbbf5fd06fe1a"
+    "mtime": 1797660820.4724212,
+    "seen": 1797661504.181073,
+    "ast_hash": "59b3c25f8b1b185d8c0d244afbe36f0d",
+    "semantic_hash": ""
   },
   "ios/Runner/AppDelegate.swift": {
     "mtime": 1797236688.7921786,
@@ -118,9 +118,9 @@
     "semantic_hash": ""
   },
   "lib/wifi.dart": {
-    "mtime": 1797395765.1492503,
-    "seen": 1797395909.538181,
-    "ast_hash": "52a50adb03a630e7a6d43eb31ad0f751",
+    "mtime": 1797663313.4561765,
+    "seen": 1797663432.4346209,
+    "ast_hash": "795d5d98abca372340dc06c31d5b8af6",
     "semantic_hash": ""
   },
   "pubspec.yaml": {
@@ -130,9 +130,9 @@
     "semantic_hash": ""
   },
   "test/app_test.dart": {
-    "mtime": 1797395841.1010683,
-    "seen": 1797395909.538184,
-    "ast_hash": "87bf7698ead269f4893672f89ac21806",
+    "mtime": 1797663345.9655738,
+    "seen": 1797663432.434624,
+    "ast_hash": "e8b21ac2ad9b7b3d4653220d52c486f4",
     "semantic_hash": ""
   },
   "tool/import_saved_wifi.sh": {
@@ -328,9 +328,9 @@
     "semantic_hash": ""
   },
   "lib/l10n.dart": {
-    "mtime": 1797395788.7915013,
-    "seen": 1797395909.53817,
-    "ast_hash": "7270e6718e9000f9b5563d5043c37921",
+    "mtime": 1797663596.077264,
+    "seen": 1797663607.603604,
+    "ast_hash": "b02774eaccf7a0b7be195137372e9859",
     "semantic_hash": ""
   },
   "lib/map_page.dart": {
@@ -340,9 +340,9 @@
     "semantic_hash": ""
   },
   "lib/settings_page.dart": {
-    "mtime": 1797355548.580365,
-    "seen": 1797355590.7524831,
-    "ast_hash": "a3931f836f2b1e56ecf9363be46a98dc",
+    "mtime": 1797663596.064756,
+    "seen": 1797663607.603611,
+    "ast_hash": "63ff161241a3f08a525762f55ffcf591",
     "semantic_hash": ""
   },
   "tool/fake_wifi.dart": {
@@ -499,6 +499,102 @@
     "mtime": 1797359001.805079,
     "seen": 1797359059.115165,
     "ast_hash": "5125d7d844e1b90f35fc7dde3f3e332e",
+    "semantic_hash": ""
+  },
+  ".codex/hooks.json": {
+    "mtime": 1797566217.082938,
+    "seen": 1797661504.1810508,
+    "ast_hash": "c9d408d38dae8942cb06f07d24eb866c",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/dev/AgentClient.kt": {
+    "mtime": 1797660858.0009854,
+    "seen": 1797661504.181062,
+    "ast_hash": "a582bd9c76feea22fa1db8d7b66a7009",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/dev/AutoAllow.kt": {
+    "mtime": 1797660888.5973117,
+    "seen": 1797661504.181063,
+    "ast_hash": "83367c76224fc8f36c97b27e8abe67dc",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/dev/AutoPair.kt": {
+    "mtime": 1797662292.3041317,
+    "seen": 1797662488.6896389,
+    "ast_hash": "527e120ac060fbfd3fed0b87cdc320d8",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/dev/DevController.kt": {
+    "mtime": 1797662686.6203084,
+    "seen": 1797662931.995577,
+    "ast_hash": "668e3b158f0e89c340a497a0eaa9f817",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/dev/DevService.kt": {
+    "mtime": 1797663284.7733076,
+    "seen": 1797663432.434597,
+    "ast_hash": "6f433fc1655c7689b1741c1e7fb8adb1",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/dev/Helper.kt": {
+    "mtime": 1797660888.5952616,
+    "seen": 1797661504.181067,
+    "ast_hash": "0d8ad7a45f1a600906a14c5946ffd7b3",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/dev/LocalAdb.kt": {
+    "mtime": 1797660952.0482435,
+    "seen": 1797661504.181067,
+    "ast_hash": "99a999496e4756aaba7770514945da43",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/dev/NetInfo.kt": {
+    "mtime": 1797660857.9990857,
+    "seen": 1797661504.181068,
+    "ast_hash": "fd75289805f99b6783dabf4245f17e9d",
+    "semantic_hash": ""
+  },
+  "android/app/src/main/kotlin/com/wifimaster/wifi_master/dev/SelfShell.kt": {
+    "mtime": 1797663284.7731242,
+    "seen": 1797663432.434599,
+    "ast_hash": "ae7c9df19b425e43cefc4c730ba474f1",
+    "semantic_hash": ""
+  },
+  "android/helper/build.gradle.kts": {
+    "mtime": 1797660790.3744683,
+    "seen": 1797661504.181071,
+    "ast_hash": "f76935c907e943c73e3018ba76672e4b",
+    "semantic_hash": ""
+  },
+  "android/helper/src/main/java/com/wifimaster/helper/Bridge.java": {
+    "mtime": 1797660790.3854868,
+    "seen": 1797661504.181071,
+    "ast_hash": "c0f287fb30d557f7ab4f6cc560159ac8",
+    "semantic_hash": ""
+  },
+  "android/helper/src/main/java/com/wifimaster/helper/PairA11yService.java": {
+    "mtime": 1797660806.8262632,
+    "seen": 1797661504.1810718,
+    "ast_hash": "16c9e2d6c0c31548b665e5d2ce192b4f",
+    "semantic_hash": ""
+  },
+  "lib/dev_page.dart": {
+    "mtime": 1797663329.006386,
+    "seen": 1797663432.4346108,
+    "ast_hash": "6f22f7e1cd98efb1103b20f478545c21",
+    "semantic_hash": ""
+  },
+  "AGENTS.md": {
+    "mtime": 1797566217.0831153,
+    "seen": 1797661504.181099,
+    "ast_hash": "87fe5bd5ba6405163d779ec010136536",
+    "semantic_hash": ""
+  },
+  "docs/devswitch-shizuku-handoff.md": {
+    "mtime": 1797660101.8777497,
+    "seen": 1797661504.181101,
+    "ast_hash": "ee9f607527e8fda1f0fc317286a2ea21",
     "semantic_hash": ""
   }
 }
